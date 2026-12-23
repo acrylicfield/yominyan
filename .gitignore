@@ -1,0 +1,29 @@
+# Gradle / Android
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+
+# release signing
+keystore.properties
+*.jks
+
+# editors
+.idea/
+.vscode/
+*.iml
+
+# web bundle: built from web/ and third_party/yomitan by `npm run build`
+node_modules/
+app/src/main/assets/web/
+
+# Python tools
+__pycache__/
+.pytest_cache/
+.venv/
+
+# downloads, private dictionaries, screenshots and other throwaway files
+artifacts/
+*.log
+.DS_Store

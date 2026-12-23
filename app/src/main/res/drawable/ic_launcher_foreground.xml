@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- placeholder logo: a cat's face with whiskers -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFE9DC"
+        android:pathData="M34,58V35.5C34,33.2 36.6,31.9 38.4,33.3L46,39.2C48.6,38.5 51.3,38.2 54,38.2C56.7,38.2 59.4,38.5 62,39.2L69.6,33.3C71.4,31.9 74,33.2 74,35.5V58C74,68.5 65,75.5 54,75.5C43,75.5 34,68.5 34,58Z" />
+    <path
+        android:pathData="M45.5,52.5V56.5M62.5,52.5V56.5"
+        android:strokeColor="#FF5A2C08"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.6" />
+    <path
+        android:pathData="M49.5,62.5C50.6,64.6 53,64.6 54,62.6C55,64.6 57.4,64.6 58.5,62.5"
+        android:strokeColor="#FF5A2C08"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.4" />
+    <path
+        android:pathData="M27.5,56L37,58M27.5,65L37,63.5M80.5,56L71,58M80.5,65L71,63.5"
+        android:strokeColor="#FF5A2C08"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.2" />
+</vector>

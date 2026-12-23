@@ -1,0 +1,7 @@
+{
+  "uniqueId": "yomidevs:yomitan",
+  "name": "Yomitan",
+  "artifactVersion": "26.12.17.0",
+  "website": "https://github.com/yomidevs/yomitan",
+  "licenses": ["GPL-3.0-or-later"]
+}
