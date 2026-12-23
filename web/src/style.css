@@ -1,0 +1,5 @@
+@import "yomitan/css/material.css";
+@import "yomitan/css/display.css";
+@import "yomitan/css/display-pronunciation.css";
+@import "yomitan/css/structured-content.css";
+@import "./page.css";

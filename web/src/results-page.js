@@ -1,0 +1,137 @@
+import {addScopeToCss, addScopeToCssLegacy} from 'yomitan/js/core/utilities.js';
+import {DisplayGenerator} from 'yomitan/js/display/display-generator.js';
+import {DisplayNotification} from 'yomitan/js/display/display-notification.js';
+import {ContentManager} from './content-manager.js';
+import {highlight} from './highlight.js';
+
+/** Before Chromium 120, CSS nesting skips rules whose selector starts with an element name. */
+const NESTING_CHROMIUM_VERSION = 120;
+
+/** Shows lookup results as Yomitan's popup does. */
+export class ResultsPage {
+    /** @param {import('./bridge.js').Bridge} bridge */
+    constructor(bridge) {
+        this._bridge = bridge;
+        this._generator = new DisplayGenerator(new ContentManager((query) => bridge.openQuery(query)), null);
+        this._notification = null;
+        this._dictionaryInfo = [];
+        /** changes with every `show`, so an unfinished older one stops */
+        this._token = null;
+
+        getElement('open-dictionaries').addEventListener('click', (event) => {
+            event.preventDefault();
+            bridge.openInApp('');
+        });
+    }
+
+    async prepare() {
+        await this._generator.prepare();
+        this._notification = new DisplayNotification(
+            getElement('content-footer'),
+            this._generator.instantiateTemplate('footer-notification'),
+        );
+        this.refresh();
+    }
+
+    /** Applies the settings, the dictionaries' styles and the custom CSS again. */
+    refresh() {
+        this._dictionaryInfo = this._bridge.getDictionaryInfo();
+        getElement('dictionary-styles').textContent = this._dictionaryInfo.map(scopeStyles).join('\n');
+        getElement('custom-css').textContent = this._bridge.getCustomCss();
+        this.refreshAppearance();
+    }
+
+    /** Applies the theme and the background color of the screen around the page. */
+    refreshAppearance() {
+        const {theme, backgroundColor} = this._bridge.getSettings();
+        const {dataset, style} = document.documentElement;
+        dataset.theme = theme;
+        style.setProperty('--background-color', backgroundColor);
+    }
+
+    /** @param {import('./lookup.js').LookupResults} results */
+    async show({headwords, definitionMatches, searchedForms, hasDictionaries}) {
+        const token = {};
+        this._token = token;
+        this.clear();
+
+        const isEmpty = headwords.length === 0 && definitionMatches.length === 0;
+        getElement('no-results').hidden = !(isEmpty && hasDictionaries);
+        getElement('no-dictionaries').hidden = hasDictionaries;
+        getElement('found-in-definitions').hidden = definitionMatches.length === 0;
+
+        const entries = [
+            ...headwords.map((result) => ({...result, container: getElement('dictionary-entries'), forms: null})),
+            ...definitionMatches.map((result) => ({...result, container: getElement('definition-matches'), forms: searchedForms})),
+        ];
+        for (const [i, {entry, language, container, forms}] of entries.entries()) {
+            const node = this._createEntry(entry, language);
+            if (forms !== null) { highlightDefinitions(node, forms); }
+            container.append(node);
+
+            // the first entries fill the screen; the rest may take a moment without blocking it
+            if (i === 0) { this._reportHeight(); }
+            if (i % 4 === 3) { await nextTask(); }
+            if (this._token !== token) { return; }
+        }
+        this._reportHeight();
+    }
+
+    /** Removes all results and scrolls to the top. */
+    clear() {
+        this._notification.close();
+        for (const id of ['dictionary-entries', 'definition-matches']) { getElement(id).replaceChildren(); }
+        window.scrollTo(0, 0);
+    }
+
+    _createEntry(entry, language) {
+        this._generator.updateLanguage(language);
+        const node = this._generator.createTermEntry(entry, this._dictionaryInfo);
+
+        for (const label of node.querySelectorAll('.tag-label')) {
+            label.addEventListener('click', () => {
+                this._notify(this._generator.createTagFooterNotificationDetails(label.parentElement, entry));
+            });
+        }
+        for (const inflection of node.querySelectorAll('.inflection[title]')) {
+            inflection.addEventListener('click', () => { this._notify(inflection.title); });
+        }
+        return node;
+    }
+
+    _notify(content) {
+        this._notification.setContent(content);
+        this._notification.open();
+    }
+
+    _reportHeight() {
+        this._bridge.onResultsHeight(Math.ceil(document.documentElement.getBoundingClientRect().height));
+    }
+}
+
+/** Marks the searched forms in the entry's definitions and unfolds a section that hides them all. */
+function highlightDefinitions(entry, forms) {
+    for (const definition of entry.querySelectorAll('.gloss-list')) { highlight(definition, forms); }
+
+    const marks = [...entry.querySelectorAll('mark')];
+    if (marks.length === 0 || marks.some((mark) => mark.closest('details:not([open])') === null)) { return; }
+    marks[0].closest('details').open = true;
+}
+
+/** Limits a dictionary's styles to its own definitions, as Yomitan does. */
+function scopeStyles({title, styles}) {
+    if (!styles) { return ''; }
+
+    const scope = `[data-dictionary="${CSS.escape(title)}"]`;
+    const chromiumVersion = Number(navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? NESTING_CHROMIUM_VERSION);
+    return chromiumVersion >= NESTING_CHROMIUM_VERSION ? addScopeToCss(styles, scope) : addScopeToCssLegacy(styles, scope);
+}
+
+/** @returns {HTMLElement} */
+function getElement(id) {
+    return document.getElementById(id);
+}
+
+function nextTask() {
+    return new Promise((resolve) => { setTimeout(resolve, 0); });
+}

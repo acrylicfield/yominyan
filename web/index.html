@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<!-- The attributes are the ones Yomitan's popup sets for its default options; its CSS reads them. -->
+<html lang="en"
+    data-page-type="popup"
+    data-theme="light"
+    data-anki-enabled="false"
+    data-result-output-mode="group"
+    data-glossary-layout-mode="default"
+    data-compact-tags="false"
+    data-average-frequency="false"
+    data-frequency-display-mode="split-tags-grouped"
+    data-term-display-mode="ruby"
+    data-enable-search-tags="false"
+    data-show-pronunciation-text="true"
+    data-show-pronunciation-downstep-position="true"
+    data-show-pronunciation-graph="false"
+    data-debug="false">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Yominyan</title>
+    <link rel="stylesheet" href="style.css">
+    <style id="dictionary-styles"></style>
+    <style id="custom-css"></style>
+</head>
+<body>
+    <div class="content-body">
+        <div class="content-body-inner">
+            <div id="dictionary-entries"></div>
+            <div id="found-in-definitions" hidden>
+                <h2 class="results-section-title">Found in definitions</h2>
+                <div id="definition-matches"></div>
+            </div>
+            <div id="no-results" class="empty-state" hidden>
+                <svg class="empty-state-cat" viewBox="0 0 96 72" aria-hidden="true">
+                    <path d="M20 60V26L16 8l17 10q15-4 30 0L80 8l-4 18v34q-28 10-56 0Z"/>
+                    <path d="M37 38v6M59 38v6M44 50l4 3 4-3M8 42l18 3M8 54l18-3M88 42l-18 3M88 54l-18-3"/>
+                </svg>
+                <p>Nyothing found</p>
+            </div>
+            <div id="no-dictionaries" class="empty-state" hidden>
+                <p>No dictionaries for this language yet.</p>
+                <p><a href="#" id="open-dictionaries">Import a dictionary</a></p>
+            </div>
+        </div>
+    </div>
+    <div class="content-footer-container1"><div class="content-footer-container2"><div class="content-footer" id="content-footer"></div></div></div>
+    <script src="bundle.js"></script>
+</body>
+</html>

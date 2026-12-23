@@ -1,0 +1,79 @@
+/* What differs from Yomitan's popup: the page itself scrolls, and Yominyan's own sections. */
+
+html,
+body {
+    height: auto;
+    min-height: 100%;
+}
+body {
+    overflow: hidden auto;
+    overscroll-behavior: auto;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+}
+/* room for the last entry above the navigation bar */
+.content-body-inner {
+    padding-bottom: 2.5em;
+}
+.content-footer-container1 {
+    position: fixed;
+}
+
+/* audio, Anki and the entry menu do not exist here */
+.actions,
+.headword-details {
+    display: none;
+}
+
+/* the "current entry" marker follows Yomitan's keyboard navigation */
+.entry-current-indicator {
+    display: none;
+}
+
+.results-section-title {
+    margin: 0;
+    padding: 1em calc(var(--entry-horizontal-padding) / var(--h2-font-size-no-units)) 0.4em;
+    font-size: 1.15em;
+    font-weight: 500;
+    color: var(--text-color-light3);
+}
+#dictionary-entries:empty + #found-in-definitions .results-section-title {
+    padding-top: 0.4em;
+}
+
+mark {
+    color: inherit;
+    background-color: rgba(255, 196, 0, 0.32);
+    border-radius: 0.2em;
+    box-shadow: 0 0 0 0.1em rgba(255, 196, 0, 0.32);
+}
+
+/* images inside dictionaries are out of scope: an outlined box with the word "Image" */
+.gloss-image-link .gloss-image-container {
+    min-width: 5em;
+    min-height: 2em;
+    border: var(--thin-border-size) dashed var(--dark-border-color);
+}
+.gloss-image-link .gloss-image {
+    display: none;
+}
+.gloss-image-link .gloss-image-container-overlay::after {
+    content: 'Image';
+    display: table-cell;
+    vertical-align: middle;
+    color: var(--text-color-light3);
+}
+
+.empty-state {
+    padding: 2.5em var(--entry-horizontal-padding);
+    text-align: center;
+    color: var(--text-color-light2);
+}
+.empty-state-cat {
+    width: 6em;
+    fill: none;
+    stroke: var(--text-color-light4);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}

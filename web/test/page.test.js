@@ -1,0 +1,279 @@
+import {build} from 'esbuild';
+import {JSDOM, VirtualConsole} from 'jsdom';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {before, describe, it} from 'node:test';
+import {options} from '../build.js';
+import {FakeNativeBridge, formOf, RUSSIAN_SLOVAK, SLOVAK_RUSSIAN, senses, SK_FORMS, term, WIKTIONARY_RU_EN} from './fixtures.js';
+
+const ALL_DICTIONARIES = [RUSSIAN_SLOVAK, WIKTIONARY_RU_EN, SLOVAK_RUSSIAN, SK_FORMS];
+
+let html;
+let script;
+
+before(async () => {
+    const {outputFiles} = await build({...options, entryPoints: {bundle: options.entryPoints.bundle}, write: false, minify: false});
+    script = outputFiles[0].text;
+    html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+});
+
+/** Loads the page as the app does, with the real bundle, and an in-memory database behind it. */
+function openPage(dictionaries = ALL_DICTIONARIES, configure = () => {}) {
+    const native = new FakeNativeBridge(dictionaries);
+    configure(native);
+
+    const errors = [];
+    const virtualConsole = new VirtualConsole();
+    virtualConsole.on('jsdomError', (error) => { errors.push(error); });
+    const {window} = new JSDOM(html, {runScripts: 'outside-only', url: 'https://yominyan.test/', virtualConsole});
+    window.scrollTo = () => {};
+    window.CSS = {escape: (text) => text};
+    window.YominyanBridge = native;
+    window.eval(script);
+
+    const {document} = window;
+    const texts = (selector, root = document) => [...root.querySelectorAll(selector)].map(({textContent}) => textContent);
+    return {
+        window,
+        document,
+        native,
+        texts,
+        async lookup(text, direction = 'auto') {
+            await window.yominyan.lookup(text, direction);
+            assert.deepEqual([...errors, ...native.errors], []);
+        },
+        /** the headwords in a section, without their stress-mark readings */
+        headwords: (section) => [...document.querySelectorAll(`#${section} .headword-term`)].map((node) => {
+            const copy = node.cloneNode(true);
+            for (const reading of copy.querySelectorAll('rt')) { reading.remove(); }
+            return copy.textContent;
+        }),
+    };
+}
+
+describe('lookup from Russian', () => {
+    it('shows the lemma from every dictionary with its inflection when the text is an inflected form', async () => {
+        const page = openPage();
+
+        await page.lookup('книгами');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['книга']);
+        assert.deepEqual(page.texts('.definition-item .gloss-content li'), ['kniha', 'book', 'volume, tome']);
+        assert.deepEqual(page.texts('.inflection'), ['instrumental plural']);
+        assert.deepEqual(page.texts('.definition-tag-list .tag[data-category=dictionary]'), ['Dictionary ru-sk', 'wty-ru-en']);
+        assert.equal(page.document.getElementById('found-in-definitions').hidden, true);
+    });
+
+    for (const [text, headword] of [['Ёлка', 'ёлка'], ['моло́ко', 'молоко'], ['МОЛОКО', 'молоко'], ['«книга»', 'книга']]) {
+        it(`finds ${headword} when the text is ${text}`, async () => {
+            const page = openPage();
+
+            await page.lookup(text);
+
+            assert.deepEqual(page.headwords('dictionary-entries'), [headword]);
+        });
+    }
+
+    it('puts the longest match first when the text is a phrase', async () => {
+        const page = openPage();
+
+        await page.lookup('в  конце\nконцов, сказал он');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['в конце концов', 'в']);
+    });
+
+    it('shows frequencies and tag categories from the database', async () => {
+        const page = openPage();
+
+        await page.lookup('книга');
+
+        // Yomitan adds a second, hidden group with the average
+        assert.equal(page.texts('.frequency-value-list')[0], '123');
+        assert.equal(page.document.querySelector('.tag[data-details="ж"]')?.dataset.category, 'partOfSpeech');
+    });
+
+    it('asks the database once per translator query, however long the text is', async () => {
+        const page = openPage();
+
+        await page.lookup('книгами на самой верхней полке мы накрыли весь этот большой стол');
+
+        // one query for the text's words and one for the lemmas their forms point to
+        assert.equal(page.native.calls.filter((method) => method === 'findTermsBulk').length, 2);
+    });
+});
+
+describe('lookup to Russian', () => {
+    it('shows headword matches, then highlighted definition matches', async () => {
+        const page = openPage();
+
+        await page.lookup('kniha');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['kniha']);
+        assert.deepEqual(page.headwords('definition-matches'), ['книга']);
+        assert.deepEqual(page.texts('#definition-matches mark'), ['kniha']);
+        assert.equal(page.document.querySelectorAll('#dictionary-entries mark').length, 0);
+        assert.equal(page.document.getElementById('found-in-definitions').hidden, false);
+    });
+
+    it('searches definitions for the base form when the text is an English plural', async () => {
+        const page = openPage();
+
+        await page.lookup('books');
+
+        assert.deepEqual(page.headwords('definition-matches'), ['книга']);
+        assert.deepEqual(page.texts('#definition-matches mark'), ['book']);
+    });
+
+    it('uses the lemma from a Slovak forms dictionary for headwords and definitions', async () => {
+        const page = openPage();
+
+        await page.lookup('knihami');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['kniha']);
+        assert.deepEqual(page.texts('#dictionary-entries .inflection'), ['ins', 'pl']);
+        assert.deepEqual(page.headwords('definition-matches'), ['книга']);
+    });
+
+    it('keeps the order of the search results, across dictionaries and languages', async () => {
+        const first = {...WIKTIONARY_RU_EN, title: 'first', terms: [term('ящик', [senses('box')]), term('бокс', [senses('box')])]};
+        const second = {...WIKTIONARY_RU_EN, title: 'second', terms: [term('абак', [senses('box')])]};
+        const page = openPage([first, second]);
+
+        await page.lookup('box');
+
+        assert.deepEqual(page.headwords('definition-matches'), ['ящик', 'бокс', 'абак']);
+    });
+
+    it('marks words despite case and diacritics, and only whole words', async () => {
+        const page = openPage([{...RUSSIAN_SLOVAK, terms: [term('читать', [senses('Čítať knihu, čítať, prečítať')])]}]);
+        page.native.reverseSearch = () => JSON.stringify([{...RUSSIAN_SLOVAK, id: 1, term: 'читать', reading: 'читать', definitions: [senses('Čítať knihu, čítať, prečítať')], definitionTags: '', termTags: '', rules: '', score: 0, sequence: 0, index: 0, matchSource: 'term', dictionary: RUSSIAN_SLOVAK.title}]);
+
+        await page.lookup('citat');
+
+        assert.deepEqual(page.texts('mark'), ['Čítať', 'čítať']);
+    });
+
+    it('unfolds a section when it holds the only matches', async () => {
+        const examples = {type: 'structured-content', content: {tag: 'details', content: [{tag: 'summary', content: '1 example'}, 'zaujímavá kniha']}};
+        const page = openPage([{...RUSSIAN_SLOVAK, terms: [term('интересный', [examples])]}]);
+
+        await page.lookup('kniha');
+
+        assert.equal(page.document.querySelector('#definition-matches details').open, true);
+    });
+});
+
+describe('direction', () => {
+    it('ignores the script of the text when a direction is chosen', async () => {
+        const page = openPage();
+
+        await page.lookup('книга', 'toRussian');
+        const toRussian = page.headwords('dictionary-entries');
+        await page.lookup('книга', 'fromRussian');
+
+        assert.deepEqual(toRussian, []);
+        assert.deepEqual(page.headwords('dictionary-entries'), ['книга']);
+    });
+});
+
+describe('page', () => {
+    it('says so when nothing is found', async () => {
+        const page = openPage();
+
+        await page.lookup('ъъъ');
+
+        assert.equal(page.document.getElementById('no-results').hidden, false);
+        assert.equal(page.document.getElementById('no-dictionaries').hidden, true);
+    });
+
+    it('offers to import a dictionary when none covers the direction', async () => {
+        const page = openPage([SLOVAK_RUSSIAN]);
+
+        await page.lookup('книга');
+        page.document.getElementById('open-dictionaries').click();
+
+        assert.equal(page.document.getElementById('no-dictionaries').hidden, false);
+        assert.equal(page.document.getElementById('no-results').hidden, true);
+        assert.deepEqual(page.native.openedInApp, ['']);
+    });
+
+    it('shows only the latest lookup when several overlap', async () => {
+        const page = openPage();
+
+        await Promise.all([page.lookup('книга'), page.lookup('молоко'), page.lookup('ёлка')]);
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['ёлка']);
+    });
+
+    it('removes the previous results when it is cleared', async () => {
+        const page = openPage();
+        await page.lookup('книга');
+
+        page.window.yominyan.clear();
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+
+        assert.deepEqual(page.headwords('dictionary-entries'), []);
+    });
+
+    it('applies custom CSS after the styles of dictionaries, which stay limited to their own entries', async () => {
+        const page = openPage(ALL_DICTIONARIES, (native) => { native.customCss = '.gloss-content { font-size: 1.2em }'; });
+
+        await page.lookup('книга');
+
+        const styles = page.texts('head style');
+        assert.match(styles.at(-2), /^\[data-dictionary="Dictionary ru-sk"\] \{ol\[data-sc-content/);
+        assert.equal(styles.at(-1), '.gloss-content { font-size: 1.2em }');
+    });
+
+    it('takes over new settings and dictionaries on refresh', async () => {
+        const page = openPage([RUSSIAN_SLOVAK]);
+        await page.lookup('книга');
+
+        page.native.dictionaries = [WIKTIONARY_RU_EN];
+        page.native.settings = {theme: 'dark', backgroundColor: '#101010'};
+        page.window.yominyan.refresh();
+        await page.lookup('книга');
+
+        assert.deepEqual(page.texts('.definition-tag-list .tag[data-category=dictionary]'), ['wty-ru-en']);
+        assert.equal(page.document.documentElement.dataset.theme, 'dark');
+        assert.equal(page.document.documentElement.style.getPropertyValue('--background-color'), '#101010');
+    });
+
+    it('looks up the target when a link inside an entry is tapped', async () => {
+        const link = {type: 'structured-content', content: {tag: 'a', href: '?query=книга&wildcards=off', content: 'see книга'}};
+        const page = openPage([{...RUSSIAN_SLOVAK, terms: [term('книжка', [link])]}]);
+        await page.lookup('книжка');
+
+        page.document.querySelector('.gloss-link').click();
+
+        assert.deepEqual(page.native.openedQueries, ['книга']);
+    });
+
+    it('shows a placeholder when an entry contains an image', async () => {
+        const page = openPage([{...RUSSIAN_SLOVAK, terms: [term('кот', [{type: 'image', path: 'cat.png', width: 10, height: 10}, 'kocúr'])]}]);
+
+        await page.lookup('кот');
+
+        assert.equal(page.document.querySelectorAll('.gloss-image-container').length, 1);
+        assert.deepEqual(page.texts('.gloss-content').at(-1), 'kocúr');
+    });
+
+    it('explains a tag when it is tapped', async () => {
+        const page = openPage();
+        await page.lookup('книга');
+
+        page.document.querySelector('.definition-tag-list .tag-label').click();
+
+        assert.match(page.document.getElementById('content-footer').textContent, /ženský rod/);
+    });
+
+    it('resolves a form whose dictionary has no entry for the lemma', async () => {
+        const forms = {...SK_FORMS, title: 'ru forms', sourceLanguage: 'ru', targetLanguage: 'ru', terms: [formOf('молоком', 'молоко', ['ins', 'sg'])]};
+        const page = openPage([RUSSIAN_SLOVAK, forms]);
+
+        await page.lookup('молоком');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['молоко']);
+        assert.deepEqual(page.texts('.inflection'), ['ins', 'sg']);
+    });
+});
