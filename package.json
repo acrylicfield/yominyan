@@ -1,0 +1,16 @@
+{
+  "name": "yominyan",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "./gradlew assembleDebug",
+    "start": "scripts/run.sh",
+    "dev": "npm run watch --prefix web",
+    "test": "./gradlew testDebugUnitTest && npm test --prefix web && cd tools/forms && uv run pytest",
+    "test:device": "scripts/test-device.sh",
+    "lint": "./gradlew lintDebug && cd tools/forms && uv run ruff check && uv run ruff format --check",
+    "screenshots": "scripts/screenshots.sh",
+    "sync-yomitan": "scripts/sync-yomitan.sh",
+    "release": "scripts/release.sh"
+  }
+}

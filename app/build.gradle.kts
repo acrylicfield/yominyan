@@ -13,6 +13,13 @@ plugins {
 val appVersion: String = Properties().apply { rootProject.file("version.properties").reader().use(::load) }
     .getProperty("version")
 
+// release signing; keystore.properties is not in git (see README, Releases)
+val keystore: Properties? = rootProject.file("keystore.properties").takeIf { it.exists() }
+    ?.let { file -> Properties().apply { file.reader().use(::load) } }
+
+// scripts/screenshots.sh installs its own copy of the app next to the user's
+val isForScreenshots = providers.gradleProperty("yominyan.screenshots").isPresent
+
 /** 1.2.3 becomes 1_002_003, so every release has a larger code than the one before. */
 fun versionCodeOf(version: String): Int {
     val (major, minor, patch) = version.split(".").map(String::toInt)
@@ -37,8 +44,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore.getProperty("storeFile"))
+                storePassword = keystore.getProperty("storePassword")
+                keyAlias = keystore.getProperty("keyAlias")
+                keyPassword = keystore.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (isForScreenshots) applicationIdSuffix = ".screenshots"
+        }
         release {
+            // without keystore.properties the release APK comes out unsigned
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -105,7 +128,7 @@ aboutLibraries {
     }
 }
 
-// JVM tests load SQLite built for the computer instead of the one for Android
+// JVM tests need the SQLite build for computers
 configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
     resolutionStrategy.dependencySubstitution {
         val jvmSqlite = "androidx.sqlite:sqlite-bundled-jvm:${libs.versions.sqlite.get()}"

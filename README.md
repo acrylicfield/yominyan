@@ -5,6 +5,8 @@ Select a word in any app, pick **Yominyan** from the selection menu, and a popup
 
 Yominyan works without network access and does not request the `INTERNET` permission.
 
+<img src="docs/screenshots.webp" alt="Yominyan's screens: a word selected in a book with its definitions in a bottom sheet; the same lookup in a floating card; a search for a Slovak word, with matches in Russian entries below; the list of dictionaries">
+
 ## Using it
 
 1. Open Yominyan, go to **Dictionaries** and tap **Import**. Pick one or more Yomitan format 3 zips.
@@ -40,28 +42,60 @@ If opencorpora.org does not serve the dictionary, the Russian script downloads a
 
 ## Development
 
-You need JDK 17, the Android SDK, Node.js with npm, and uv for the forms scripts.
+You need JDK 17, the Android SDK with platform `android-37.1` and build tools `36.0.0`, Node.js with pnpm and npm, and uv.
+Point Gradle at the SDK with `ANDROID_HOME`, or with `sdk.dir` in `local.properties`.
+Android Studio opens the project directly. In VS Code, install a Kotlin language server extension.
+
 Clone with the Yomitan submodule:
 
 ```bash
-git clone --recurse-submodules https://github.com/KraXen72/yominyan
+git clone --recurse-submodules https://github.com/acrylicfield/yominyan
 ```
 
-| Action | Command |
-| --- | --- |
-| Build the debug APK | `./gradlew assembleDebug` |
-| Install and run on a device | `./gradlew installDebug`, then open Yominyan |
-| Build the release APK (unsigned) | `./gradlew assembleRelease` |
-| Test the app on the computer | `./gradlew testDebugUnitTest` |
-| Test on a device | `./gradlew connectedDebugAndroidTest` |
-| Lint | `./gradlew lintDebug` |
-| Test the results page | `npm test --prefix web` |
-| Rebuild the results page on changes | `npm run watch --prefix web` |
-| Test the forms scripts | `cd tools/forms && uv run pytest` |
-| Update Yomitan | `scripts/sync-yomitan.sh` |
+| Action | Command | What it does |
+| --- | --- | --- |
+| Build | `pnpm build` | Builds `app/build/outputs/apk/debug/app-debug.apk`, including the results page |
+| Run | `pnpm start` | Builds the debug app, installs it on the connected device and opens it |
+| Develop the results page | `pnpm dev` | Bundles `web/` again after each change; run `pnpm start` to see it in the app |
+| Test | `pnpm test` | Runs the tests of the app, the results page and the forms scripts on the computer |
+| Test on a device | `pnpm test:device` | Runs the lookup tests on the connected device and keeps the app's dictionaries |
+| Lint | `pnpm lint` | Runs Android lint, and Ruff on the forms scripts |
+| Screenshots | `pnpm screenshots` | Retakes the README's screenshots on the connected device and writes `docs/screenshots.webp`; needs ffmpeg |
+| Update Yomitan | `pnpm sync-yomitan [tag]` | Moves the submodule to a Yomitan release (the latest by default), then rebuilds and tests the results page |
+| Generate forms | See [Forms dictionaries](#forms-dictionaries) | Writes `ru-forms.zip` or `sk-forms.zip` |
+| Release | `pnpm release [minor\|patch\|major\|X.Y.Z]` | Publishes a GitHub release with the signed APK, see [Releases](#releases) |
 
-The Gradle build bundles the results page itself.
-`connectedDebugAndroidTest` uninstalls the app afterwards, which deletes its imported dictionaries.
+On WSL, the commands that use a device call the `adb.exe` on Windows, which sees the devices on USB.
+
+`pnpm screenshots` installs a separate copy of the app with demo dictionaries and removes it at the end.
+To show another screen, change `ReadmeScreenshots.kt` and the list in `scripts/screenshots.sh`.
+
+### Releases
+
+`pnpm release` does the following:
+
+1. Lists the commits since the last release as release notes and opens them in `$EDITOR`.
+2. Runs the app's tests and lint, sets the version in `version.properties` and builds the signed APK.
+3. Commits and tags the version.
+4. Asks for confirmation, then pushes and publishes the release with the GitHub CLI.
+
+| Option | Effect |
+| --- | --- |
+| `--yes` | Skips the editor and the confirmation. Agents use this. |
+| `-m`, `--message <notes>` | Uses these notes and skips the editor |
+| `--resume` | Finishes an interrupted push or upload |
+
+Release builds are signed with the key in `keystore.properties`, which git ignores:
+
+```properties
+storeFile=/home/you/.android/release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+Android updates an app only when the new APK has the same signature.
+Keep a backup of the key, and uninstall a debug build before you install a release.
 
 ### How it fits together
 
