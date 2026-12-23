@@ -1,0 +1,199 @@
+package io.github.kraxen72.yominyan
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.kraxen72.yominyan.about.AboutScreen
+import io.github.kraxen72.yominyan.dictionary.DictionariesActions
+import io.github.kraxen72.yominyan.dictionary.DictionariesScreen
+import io.github.kraxen72.yominyan.dictionary.DictionaryDetailsScreen
+import io.github.kraxen72.yominyan.dictionary.ImportDialog
+import io.github.kraxen72.yominyan.lookup.ResultsActions
+import io.github.kraxen72.yominyan.lookup.ResultsView
+import io.github.kraxen72.yominyan.search.HistoryActions
+import io.github.kraxen72.yominyan.search.SearchScreen
+import io.github.kraxen72.yominyan.search.SentQuery
+import io.github.kraxen72.yominyan.settings.CustomCssScreen
+import io.github.kraxen72.yominyan.settings.Settings
+import io.github.kraxen72.yominyan.settings.SettingsActions
+import io.github.kraxen72.yominyan.settings.SettingsScreen
+import kotlinx.coroutines.launch
+
+/** The app's three main screens. */
+enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    Search(R.string.tab_search, R.drawable.ic_search),
+    Dictionaries(R.string.tab_dictionaries, R.drawable.ic_dictionaries),
+    Settings(R.string.tab_settings, R.drawable.ic_settings),
+}
+
+/** A screen that covers the tabs until the user goes back. */
+private sealed interface Page {
+    data class DictionaryDetails(val id: Long) : Page
+    data object CustomCss : Page
+    data object About : Page
+
+    companion object {
+        val saver = Saver<Page?, String>(
+            save = { page ->
+                when (page) {
+                    null -> null
+                    is DictionaryDetails -> page.id.toString()
+                    CustomCss -> "css"
+                    About -> "about"
+                }
+            },
+            restore = { saved ->
+                when (saved) {
+                    "css" -> CustomCss
+                    "about" -> About
+                    else -> DictionaryDetails(saved.toLong())
+                }
+            },
+        )
+    }
+}
+
+/** The tabs, and the screens that open from them. */
+@Composable
+fun YominyanApp(
+    app: YominyanApplication,
+    settings: Settings,
+    tab: Tab,
+    onTabChange: (Tab) -> Unit,
+    sentQuery: SentQuery?,
+    snackbars: SnackbarHostState,
+    historyActions: HistoryActions,
+    dictionariesActions: DictionariesActions,
+    settingsActions: SettingsActions,
+) {
+    var page by rememberSaveable(stateSaver = Page.saver) { mutableStateOf(null) }
+    // what another app or the popup asks for is on a tab
+    LaunchedEffect(tab, sentQuery) { page = null }
+
+    val dictionaries by app.dictionaries.dictionaries.collectAsStateWithLifecycle()
+    val questions by app.imports.questions.collectAsStateWithLifecycle()
+    val tabStates = rememberSaveableStateHolder()
+
+    Surface(Modifier.fillMaxSize()) {
+        AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "page") { shown ->
+            when (shown) {
+                null -> TabScaffold(tab, onTabChange) {
+                    // keeps what the user typed and scrolled to in the other tabs
+                    tabStates.SaveableStateProvider(tab) {
+                        when (tab) {
+                            Tab.Search -> SearchTab(app, settings, sentQuery, historyActions, onOpenDictionaries = { onTabChange(Tab.Dictionaries) })
+                            Tab.Dictionaries -> {
+                                val running by app.imports.imports.collectAsStateWithLifecycle(emptyList())
+                                val rejected by app.imports.rejected.collectAsStateWithLifecycle()
+                                DictionariesScreen(dictionaries, rejected + running, dictionariesActions.copy(open = { page = Page.DictionaryDetails(it) }))
+                            }
+                            Tab.Settings -> SettingsScreen(
+                                settings,
+                                settingsActions.copy(editCustomCss = { page = Page.CustomCss }, openAbout = { page = Page.About }),
+                                snackbars,
+                            )
+                        }
+                    }
+                }
+
+                is Page.DictionaryDetails -> {
+                    val dictionary = dictionaries?.find { it.id == shown.id }
+                    if (dictionary == null) {
+                        // deleted, or replaced by an import
+                        LaunchedEffect(dictionaries) { if (dictionaries != null) page = null }
+                    } else {
+                        DictionaryDetailsScreen(
+                            dictionary = dictionary,
+                            onLanguagesChange = { app.scope.launch { app.dictionaries.setLanguages(dictionary.id, it) } },
+                            onReimport = {
+                                page = null
+                                dictionariesActions.import()
+                            },
+                            onDelete = { app.scope.launch { app.dictionaries.delete(dictionary.id) } },
+                            onClose = { page = null },
+                        )
+                    }
+                }
+
+                Page.CustomCss -> CustomCssScreen(
+                    css = settings.customCss,
+                    onSave = { css -> settingsActions.update { it.copy(customCss = css) } },
+                    onClose = { page = null },
+                )
+
+                Page.About -> AboutScreen(onClose = { page = null })
+            }
+        }
+    }
+
+    questions.firstOrNull()?.let { question ->
+        ImportDialog(question, onAccept = { app.imports.accept(question, it) }, onDecline = { app.imports.decline(question) })
+    }
+}
+
+@Composable
+private fun TabScaffold(tab: Tab, onTabChange: (Tab) -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        // the bar below covers the gesture area, so the screens must not leave room for it again
+        Box(Modifier.weight(1f).consumeWindowInsets(NavigationBarDefaults.windowInsets)) { content() }
+        NavigationBar {
+            for (item in Tab.entries) {
+                NavigationBarItem(
+                    selected = item == tab,
+                    onClick = { onTabChange(item) },
+                    icon = { Icon(painterResource(item.icon), contentDescription = null) },
+                    label = { Text(stringResource(item.label)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchTab(
+    app: YominyanApplication,
+    settings: Settings,
+    sentQuery: SentQuery?,
+    historyActions: HistoryActions,
+    onOpenDictionaries: () -> Unit,
+) {
+    val history by app.history.entries.collectAsStateWithLifecycle()
+
+    SearchScreen(sentQuery, history, historyActions) { request, openQuery ->
+        ResultsView(
+            page = app.resultsPage,
+            request = request,
+            settings = settings,
+            background = MaterialTheme.colorScheme.surface,
+            actions = ResultsActions(openQuery, onOpenDictionaries),
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}

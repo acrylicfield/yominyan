@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Yominyan" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- the popup draws its own card or sheet over the app it was opened from -->
+    <style name="Theme.Yominyan.Popup">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

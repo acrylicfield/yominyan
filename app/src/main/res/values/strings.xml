@@ -1,0 +1,119 @@
+<resources>
+    <string name="app_name">Yominyan</string>
+
+    <string name="tab_search">Search</string>
+    <string name="tab_dictionaries">Dictionaries</string>
+    <string name="tab_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_more">More options</string>
+    <string name="action_save">Save</string>
+
+    <string name="search_hint">Search</string>
+    <string name="search_clear">Clear text</string>
+    <string name="search_open_in_app">Open in app</string>
+    <string name="direction_auto">Auto</string>
+    <string name="direction_from_russian">ru →</string>
+    <string name="direction_to_russian">→ ru</string>
+    <string name="direction_description">Direction: %1$s</string>
+
+    <string name="history_empty">Words you look up curl up here</string>
+    <string name="history_clear">Clear history</string>
+    <string name="history_clear_question">Delete all looked-up words?</string>
+    <string name="history_delete">Delete from history</string>
+
+    <string name="dictionaries_empty">No dictionaries to nap on yet</string>
+    <string name="dictionaries_empty_hint">Import Yomitan dictionaries (.zip) to look up words.</string>
+    <string name="dictionaries_import">Import</string>
+    <plurals name="dictionary_terms">
+        <item quantity="one">%1$s term</item>
+        <item quantity="other">%1$s terms</item>
+    </plurals>
+    <string name="dictionary_languages">%1$s → %2$s</string>
+    <string name="dictionary_reorder">Move %1$s</string>
+    <string name="dictionary_enabled">Use %1$s</string>
+    <string name="dictionary_move_up">Move up</string>
+    <string name="dictionary_move_down">Move down</string>
+    <string name="dictionary_revision">Revision</string>
+    <string name="dictionary_author">Author</string>
+    <string name="dictionary_description">Description</string>
+    <string name="dictionary_term_count">Terms</string>
+    <string name="dictionary_reimport">Import again</string>
+    <string name="dictionary_reimport_hint">Choose a file with the same dictionary to replace this one</string>
+    <string name="dictionary_delete">Delete</string>
+    <string name="dictionary_delete_question">Delete %1$s?</string>
+    <string name="dictionary_delete_hint">You can import it again from its file.</string>
+
+    <string name="language_source">Headwords</string>
+    <string name="language_target">Definitions</string>
+    <string name="language_ru">Russian</string>
+    <string name="language_sk">Slovak</string>
+    <string name="language_en">English</string>
+    <string name="language_other">Other</string>
+    <string name="language_code">Language code</string>
+    <string name="language_code_hint">Two or three letters. Yominyan looks up Russian, Slovak and English.</string>
+
+    <string name="import_from_other_app">Import dictionary</string>
+    <string name="import_channel">Dictionary import</string>
+    <string name="import_waiting">Waiting</string>
+    <string name="import_reading">Importing, %1$d %%</string>
+    <string name="import_finishing">Building the index</string>
+    <string name="import_dismiss">Dismiss</string>
+    <string name="import_languages_title">Which languages?</string>
+    <string name="import_languages_text">%1$s does not say which languages it translates between.</string>
+    <string name="import_replace_title">Replace %1$s?</string>
+    <string name="import_replace_newer">The file has a newer revision (%1$s) than the imported one (%2$s).</string>
+    <string name="import_replace_older">The file has an older revision (%1$s) than the imported one (%2$s).</string>
+    <string name="import_replace_same">The file has the same revision (%1$s) as the imported one.</string>
+    <string name="import_replace">Replace</string>
+    <string name="import_continue">Import</string>
+    <string name="import_error_not_a_dictionary">This file is not a Yomitan dictionary.</string>
+    <string name="import_error_format">This dictionary has format %1$s. Yominyan reads format 3.</string>
+    <string name="import_error_damaged">The dictionary is damaged: %1$s cannot be read.</string>
+    <string name="import_error_unreadable">The file cannot be read.</string>
+    <string name="import_error_other">The import failed: %1$s</string>
+
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Material You colors</string>
+    <string name="settings_dynamic_color_hint">Take colors from your wallpaper</string>
+    <string name="settings_popup">Popup</string>
+    <string name="settings_popup_sheet">Bottom sheet</string>
+    <string name="settings_popup_sheet_hint">Slides up from the bottom; drag it to full height</string>
+    <string name="settings_popup_card">Floating card</string>
+    <string name="settings_popup_card_hint">A card over the top half of the screen</string>
+    <string name="settings_results">Results</string>
+    <string name="settings_custom_css">Custom CSS</string>
+    <string name="settings_custom_css_none">None</string>
+    <plurals name="settings_custom_css_lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <string name="settings_custom_css_reset">Reset</string>
+    <string name="settings_custom_css_discard">Discard your changes?</string>
+    <string name="settings_custom_css_discard_action">Discard</string>
+    <string name="settings_history">History</string>
+    <string name="settings_history_enabled">Remember looked-up words</string>
+    <string name="settings_history_limit">Number of words to keep</string>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_export">Export settings</string>
+    <string name="settings_export_hint">Settings, custom CSS and the order of dictionaries, without the dictionaries</string>
+    <string name="settings_import">Import settings</string>
+    <string name="settings_exported">Settings exported</string>
+    <string name="settings_imported">Settings imported</string>
+    <string name="settings_export_failed">The file could not be written.</string>
+    <string name="settings_import_failed">This file has no Yominyan settings.</string>
+
+    <string name="about_title">About</string>
+    <string name="about_version">Yominyan %1$s</string>
+    <string name="about_summary">An offline dictionary for Yomitan-format dictionaries.</string>
+    <string name="about_yomitan">Lookups and results come from Yomitan</string>
+    <string name="about_yomitan_hint">© Yomitan Authors, © Yomichan Authors, GPL-3.0-or-later</string>
+    <string name="about_repository">Source code</string>
+    <string name="about_license">Yominyan\'s license</string>
+    <string name="about_license_name">GNU General Public License v3.0</string>
+    <string name="about_libraries">Libraries</string>
+</resources>

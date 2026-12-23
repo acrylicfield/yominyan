@@ -4,6 +4,7 @@ package io.github.kraxen72.yominyan
 object Config {
 
     const val REPOSITORY_URL = "https://github.com/KraXen72/yominyan"
+    const val YOMITAN_URL = "https://github.com/yomidevs/yomitan"
 
     // Import
 
@@ -22,6 +23,9 @@ object Config {
 
     /** How long live search waits after the last typed letter. */
     const val SEARCH_DEBOUNCE_MS = 250L
+
+    /** How long live search then keeps a text before it counts as looked up. */
+    const val HISTORY_DELAY_MS = 2_000L
 
     /** History entries kept unless the user chooses another number. */
     const val DEFAULT_HISTORY_LIMIT = 500
