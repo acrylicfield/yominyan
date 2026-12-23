@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<dictionary version="0.92" revision="1">
+<grammemes><grammeme parent=""><name>POST</name></grammeme></grammemes>
+<lemmata>
+    <lemma id="1" rev="1"><l t="книга"><g v="NOUN"/><g v="inan"/><g v="femn"/></l><f t="книга"><g v="sing"/><g v="nomn"/></f><f t="книги"><g v="sing"/><g v="gent"/></f><f t="книге"><g v="sing"/><g v="datv"/></f><f t="книге"><g v="sing"/><g v="loct"/></f><f t="книги"><g v="plur"/><g v="nomn"/></f><f t="книги"><g v="plur"/><g v="accs"/></f><f t="книгами"><g v="plur"/><g v="ablt"/></f></lemma>
+    <lemma id="2" rev="2"><l t="читать"><g v="INFN"/><g v="impf"/><g v="tran"/></l><f t="читать"></f></lemma>
+    <lemma id="3" rev="3"><l t="читаю"><g v="VERB"/><g v="impf"/><g v="tran"/></l><f t="читаю"><g v="sing"/><g v="1per"/><g v="pres"/><g v="indc"/></f><f t="читал"><g v="masc"/><g v="sing"/><g v="past"/><g v="indc"/></f><f t="читай"><g v="sing"/><g v="impr"/><g v="excl"/></f></lemma>
+    <lemma id="4" rev="4"><l t="читающий"><g v="PRTF"/><g v="impf"/><g v="tran"/><g v="pres"/><g v="actv"/></l><f t="читающий"><g v="masc"/><g v="sing"/><g v="nomn"/></f><f t="читающего"><g v="masc"/><g v="sing"/><g v="gent"/></f></lemma>
+    <lemma id="5" rev="5"><l t="ёлка"><g v="NOUN"/><g v="inan"/><g v="femn"/></l><f t="ёлка"><g v="sing"/><g v="nomn"/></f><f t="ёлке"><g v="sing"/><g v="datv"/></f><f t="ёлку"><g v="sing"/><g v="accs"/></f></lemma>
+    <lemma id="6" rev="6"><l t="анна"><g v="NOUN"/><g v="anim"/><g v="femn"/><g v="Name"/></l><f t="анна"><g v="sing"/><g v="nomn"/></f><f t="анной"><g v="sing"/><g v="ablt"/></f></lemma>
+    <lemma id="7" rev="7"><l t="высокий"><g v="ADJF"/></l><f t="высокий"><g v="masc"/><g v="sing"/><g v="nomn"/></f><f t="высокой"><g v="femn"/><g v="sing"/><g v="gent"/></f><f t="высокой"><g v="femn"/><g v="sing"/><g v="ablt"/></f></lemma>
+    <lemma id="8" rev="8"><l t="выше"><g v="COMP"/></l><f t="выше"></f></lemma>
+    <lemma id="9" rev="9"><l t="высочайший"><g v="ADJF"/><g v="Supr"/></l><f t="высочайший"><g v="masc"/><g v="sing"/><g v="nomn"/></f><f t="высочайшему"><g v="masc"/><g v="sing"/><g v="datv"/></f></lemma>
+</lemmata>
+<link_types><type id="2">ADJF-COMP</type><type id="3">INFN-VERB</type><type id="4">INFN-PRTF</type><type id="11">PERF-IMPF</type><type id="12">ADJF-SUPR_ejsh</type></link_types>
+<links>
+    <link id="1" from="2" to="3" type="3"/>
+    <link id="2" from="2" to="4" type="4"/>
+    <link id="3" from="7" to="8" type="2"/>
+    <link id="4" from="7" to="9" type="12"/>
+    <link id="5" from="1" to="2" type="11"/>
+</links>
+</dictionary>
