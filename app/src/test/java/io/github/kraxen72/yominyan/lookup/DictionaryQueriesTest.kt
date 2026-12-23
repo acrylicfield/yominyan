@@ -3,13 +3,13 @@ package io.github.kraxen72.yominyan.lookup
 import io.github.kraxen72.yominyan.DictionaryZip
 import io.github.kraxen72.yominyan.DictionaryZip.Companion.senseWithExample
 import io.github.kraxen72.yominyan.DictionaryZip.Companion.senses
+import io.github.kraxen72.yominyan.close
 import io.github.kraxen72.yominyan.dictionary.DictionaryArchive
 import io.github.kraxen72.yominyan.dictionary.DictionaryRepository
 import io.github.kraxen72.yominyan.dictionary.Languages
 import io.github.kraxen72.yominyan.dictionary.LibraryDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -41,7 +41,7 @@ class DictionaryQueriesTest {
     }
 
     @After
-    fun cancelScope() = scope.cancel()
+    fun closeScope() = scope.close()
 
     private fun import(vararg zips: DictionaryZip) = runBlocking {
         repository.load()

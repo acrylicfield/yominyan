@@ -13,7 +13,6 @@ import io.github.kraxen72.yominyan.settings.SettingsTransfer
 import io.github.kraxen72.yominyan.settings.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -61,7 +60,7 @@ class StoresTest {
     }
 
     @After
-    fun cancelScope() = scope.cancel()
+    fun closeScope() = scope.close()
 
     private suspend fun queries() = history.entries.filterNotNull().first().map { it.query }
 

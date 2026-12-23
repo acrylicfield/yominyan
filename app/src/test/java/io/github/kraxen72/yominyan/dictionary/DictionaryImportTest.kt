@@ -3,6 +3,7 @@ package io.github.kraxen72.yominyan.dictionary
 import io.github.kraxen72.yominyan.Config
 import io.github.kraxen72.yominyan.DictionaryZip
 import io.github.kraxen72.yominyan.DictionaryZip.Companion.senses
+import io.github.kraxen72.yominyan.close
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,7 @@ class DictionaryImportTest {
     }
 
     @After
-    fun cancelScope() = scope.cancel()
+    fun closeScope() = scope.close()
 
     private fun newRepository() = DictionaryRepository(LibraryDatabase(File(folder.root, "library.db")), directory, scope)
 
