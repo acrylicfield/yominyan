@@ -125,7 +125,7 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
         }
     }
 
-    /** Every dictionary as Yomitan's `Summary`: its `index.json`, its styles and its term count. */
+    /** Every dictionary as Yomitan's `Summary`: its `index.json`, its styles and its counts. */
     fun getDictionaryInfo(): String = all().map { dictionary ->
         val index = json.parseToJsonElement(dictionary.indexJson).jsonObject
         JsonObject(
@@ -133,7 +133,10 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
                 put("title", dictionary.title)
                 put("revision", dictionary.revision)
                 put("styles", dictionary.styles)
-                putJsonObject("counts") { putJsonObject("terms") { put("total", dictionary.termCount) } }
+                putJsonObject("counts") {
+                    putJsonObject("terms") { put("total", dictionary.termCount) }
+                    putJsonObject("termMeta") { put("freq", dictionary.frequencyCount) }
+                }
             },
         )
     }.toString()

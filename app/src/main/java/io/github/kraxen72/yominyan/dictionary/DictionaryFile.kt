@@ -152,6 +152,9 @@ internal class DictionaryFileWriter(file: File) : Closeable {
     var termCount = 0L
         private set
 
+    var frequencyCount = 0L
+        private set
+
     fun writeTerms(terms: List<ImportedTerm>) = connection.transaction {
         for (term in terms) {
             val id = ++termCount
@@ -184,6 +187,7 @@ internal class DictionaryFileWriter(file: File) : Closeable {
     fun writeTermMeta(rows: List<DictionaryFile.TermMeta>) = connection.transaction {
         for (meta in rows) {
             connection.execute("INSERT INTO term_meta (expression, mode, data) VALUES (?, ?, ?)", meta.expression, meta.mode, meta.dataJson)
+            if (meta.mode == "freq") frequencyCount++
         }
     }
 

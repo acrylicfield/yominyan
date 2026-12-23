@@ -106,7 +106,7 @@ class DictionaryQueriesTest {
     }
 
     @Test
-    fun `describes dictionaries with their index, styles and term count`() = runBlocking {
+    fun `describes dictionaries with their index, styles and counts`() = runBlocking {
         import(DictionaryZip.russianSlovak(), DictionaryZip.russianEnglish())
         repository.setEnabled(repository.load().first().id, false)
 
@@ -115,6 +115,7 @@ class DictionaryQueriesTest {
 
         assertEquals(listOf("Test ru-sk", "Test ru-en"), info.map { it.getString("title") })
         assertEquals(7, info[0].getJSONObject("counts").getJSONObject("terms").getInt("total"))
+        assertEquals(1, info[0].getJSONObject("counts").getJSONObject("termMeta").getInt("freq"))
         assertEquals(3, info[0].getInt("format"))
         assertTrue(info[0].getString("styles").startsWith("ol[data-sc-content"))
         assertEquals(listOf("Test ru-en"), enabled.map { it.getString("title") })

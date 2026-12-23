@@ -39,7 +39,7 @@ sealed class ImportException(message: String, cause: Throwable? = null) : Except
 }
 
 /** What an import did, for the log and for tests. */
-data class ImportSummary(val termCount: Long, val skippedFiles: Int)
+data class ImportSummary(val termCount: Long, val frequencyCount: Long, val skippedFiles: Int)
 
 /** A Yomitan dictionary zip. */
 class DictionaryArchive(private val file: File) {
@@ -88,7 +88,7 @@ class DictionaryArchive(private val file: File) {
                 for (rows in batches) writer.write(rows)
             }
             writer.finish()
-            ImportSummary(writer.termCount, skippedFiles = otherFiles.count { it.name !in DESCRIPTION_FILES })
+            ImportSummary(writer.termCount, writer.frequencyCount, skippedFiles = otherFiles.count { it.name !in DESCRIPTION_FILES })
         }
     }
 

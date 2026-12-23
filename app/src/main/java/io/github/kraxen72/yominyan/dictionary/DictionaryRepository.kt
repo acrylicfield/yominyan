@@ -78,6 +78,7 @@ class DictionaryRepository(
                 targetLanguage = languages.target,
                 enabled = true,
                 termCount = summary.termCount,
+                frequencyCount = summary.frequencyCount,
                 styles = styles,
                 indexJson = index.json,
             )
@@ -116,11 +117,11 @@ class DictionaryRepository(
         execute(
             """
             INSERT INTO dictionaries
-                (title, revision, source_language, target_language, position, enabled, term_count, styles, index_json, imported_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (title, revision, source_language, target_language, position, enabled, term_count, frequency_count, styles, index_json, imported_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             dictionary.title, dictionary.revision, dictionary.sourceLanguage, dictionary.targetLanguage, position,
-            dictionary.enabled, dictionary.termCount, dictionary.styles, dictionary.indexJson, clock.millis(),
+            dictionary.enabled, dictionary.termCount, dictionary.frequencyCount, dictionary.styles, dictionary.indexJson, clock.millis(),
         )
         return query("SELECT last_insert_rowid()") { it.getLong(0) }.single()
     }
@@ -153,7 +154,7 @@ class DictionaryRepository(
         val loaded = database.access { connection ->
             connection.query(
                 """
-                SELECT id, title, revision, source_language, target_language, enabled, term_count, styles, index_json
+                SELECT id, title, revision, source_language, target_language, enabled, term_count, frequency_count, styles, index_json
                 FROM dictionaries ORDER BY position, id
                 """,
             ) {
@@ -165,8 +166,9 @@ class DictionaryRepository(
                     targetLanguage = it.getText(4),
                     enabled = it.getLong(5) == 1L,
                     termCount = it.getLong(6),
-                    styles = it.getText(7),
-                    indexJson = it.getText(8),
+                    frequencyCount = it.getLong(7),
+                    styles = it.getText(8),
+                    indexJson = it.getText(9),
                 )
             }
         }

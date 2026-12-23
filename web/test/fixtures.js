@@ -110,7 +110,11 @@ export class FakeNativeBridge {
 
     getCustomCss() { return this.customCss; }
 
-    getDictionaryInfo() { return JSON.stringify(this.dictionaries.map(({title, revision, styles}) => ({title, revision, styles}))); }
+    getDictionaryInfo() {
+        return JSON.stringify(this.dictionaries.map(({title, revision, styles, terms, termMeta = []}) => (
+            {title, revision, styles, counts: {terms: {total: terms.length}, termMeta: {freq: termMeta.length}}}
+        )));
+    }
 
     getEnabledDictionaries() { return JSON.stringify(this.dictionaries.map(({title, sourceLanguage, targetLanguage}) => ({title, sourceLanguage, targetLanguage}))); }
 

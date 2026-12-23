@@ -39,6 +39,7 @@ class LibraryDatabase(file: File, private val dispatcher: CoroutineDispatcher = 
                 position INTEGER NOT NULL, -- lower comes first in results
                 enabled INTEGER NOT NULL,
                 term_count INTEGER NOT NULL,
+                frequency_count INTEGER NOT NULL,
                 styles TEXT NOT NULL,
                 index_json TEXT NOT NULL,
                 imported_at INTEGER NOT NULL
