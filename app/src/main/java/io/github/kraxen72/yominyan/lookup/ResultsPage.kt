@@ -127,6 +127,8 @@ class ResultsPage(
 
     private fun onPageLoaded() {
         pageLoaded = true
+        // the page read the default appearance if its place was set while it loaded
+        run("refreshAppearance()")
         runLookup()
     }
 

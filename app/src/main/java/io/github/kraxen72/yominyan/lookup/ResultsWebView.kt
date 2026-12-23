@@ -45,6 +45,8 @@ class ResultsWebView(context: Context) : WebView(context) {
                 scrolling = false
                 movedParent = false
                 velocity = VelocityTracker.obtain()
+                // the sheet would otherwise take over every drag, and the page would never scroll
+                parent.requestDisallowInterceptTouchEvent(true)
                 nestedScroll.startNestedScroll(ViewCompat.SCROLL_AXIS_VERTICAL, ViewCompat.TYPE_TOUCH)
             }
 

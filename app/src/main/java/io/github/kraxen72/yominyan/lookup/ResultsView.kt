@@ -41,7 +41,8 @@ fun ResultsView(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val container = remember(context) { FrameLayout(context) }
+    // passes the page's nested scrolling on to a bottom sheet around it
+    val container = remember(context) { FrameLayout(context).apply { isNestedScrollingEnabled = true } }
     val currentActions by rememberUpdatedState(actions)
     val host = remember {
         object : ResultsPage.Host {
