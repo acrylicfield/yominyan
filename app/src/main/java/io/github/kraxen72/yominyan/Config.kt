@@ -1,0 +1,34 @@
+package io.github.kraxen72.yominyan
+
+/** Yominyan's tunable numbers and fixed addresses. */
+object Config {
+
+    const val REPOSITORY_URL = "https://github.com/KraXen72/yominyan"
+
+    // Import
+
+    /** Terms read ahead of the database, and written to it, at a time. */
+    const val IMPORT_BATCH_SIZE = 2_000
+
+    // Search in definitions
+
+    /** The first equivalents of an entry, which a match prefers over later ones. */
+    const val LEADING_EQUIVALENTS = 3
+
+    /** Most matches of one search that are compared by length; a word like "to" matches far more. */
+    const val MAX_RANKED_MATCHES = 2_000
+
+    // Lookups
+
+    /** How long live search waits after the last typed letter. */
+    const val SEARCH_DEBOUNCE_MS = 250L
+
+    /** History entries kept unless the user chooses another number. */
+    const val DEFAULT_HISTORY_LIMIT = 500
+
+    // Popup
+
+    /** Size of the floating card, as shares of the screen. */
+    const val CARD_HEIGHT_FRACTION = 0.5f
+    const val CARD_WIDTH_FRACTION = 0.9f
+}
