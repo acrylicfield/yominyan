@@ -1,5 +1,9 @@
 /* What differs from Yomitan's popup: the page itself scrolls, and Yominyan's own sections. */
 
+:root {
+    /* Yomitan's popup gets this from its default options */
+    line-height: 1.5;
+}
 html,
 body {
     height: auto;
