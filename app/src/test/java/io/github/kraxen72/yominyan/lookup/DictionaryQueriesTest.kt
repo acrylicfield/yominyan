@@ -1,0 +1,210 @@
+package io.github.kraxen72.yominyan.lookup
+
+import io.github.kraxen72.yominyan.DictionaryZip
+import io.github.kraxen72.yominyan.DictionaryZip.Companion.senseWithExample
+import io.github.kraxen72.yominyan.DictionaryZip.Companion.senses
+import io.github.kraxen72.yominyan.dictionary.DictionaryArchive
+import io.github.kraxen72.yominyan.dictionary.DictionaryRepository
+import io.github.kraxen72.yominyan.dictionary.Languages
+import io.github.kraxen72.yominyan.dictionary.LibraryDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+class DictionaryQueriesTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val scope = CoroutineScope(Dispatchers.Default)
+    private lateinit var repository: DictionaryRepository
+    private lateinit var queries: DictionaryQueries
+
+    @Before
+    fun openRepository() {
+        repository = DictionaryRepository(LibraryDatabase(File(folder.root, "library.db")), folder.newFolder("dictionaries"), scope)
+        queries = DictionaryQueries(repository)
+    }
+
+    @After
+    fun cancelScope() = scope.cancel()
+
+    private fun import(vararg zips: DictionaryZip) = runBlocking {
+        repository.load()
+        for (zip in zips) {
+            val archive = DictionaryArchive(zip.writeTo(folder.newFile()))
+            val (source, target) = archive.readIndex().fields.run { sourceLanguage!! to targetLanguage!! }
+            repository.import(archive, Languages(source, target))
+        }
+    }
+
+    private fun parse(json: String): List<JSONObject> = JSONArray(json).run { List(length(), ::getJSONObject) }
+
+    private fun reverseSearch(vararg forms: String, limit: Int = 50): List<String> {
+        val request = JSONObject()
+            .put("forms", JSONArray(forms.toList()))
+            .put("articles", JSONArray(listOf("to", "a", "an", "the")))
+            .put("dictionaries", JSONArray(runBlocking { repository.load() }.map { it.title }))
+            .put("limit", limit)
+        return parse(queries.reverseSearch(request.toString())).map { it.getString("term") }
+    }
+
+    @Test
+    fun `returns rows with everything Yomitan's translator reads`() {
+        import(DictionaryZip.russianSlovak())
+
+        val rows = parse(queries.findTermsBulk("""{"terms":["нет","книга","кни́га"],"dictionaries":["Test ru-sk"]}"""))
+
+        assertEquals(listOf(1 to "term", 2 to "reading"), rows.map { it.getInt("index") to it.getString("matchSource") })
+        val row = rows.first()
+        assertEquals(
+            setOf("index", "id", "score", "sequence", "matchSource", "term", "reading", "definitionTags", "termTags", "rules", "dictionary", "definitions"),
+            row.keys().asSequence().toSet(),
+        )
+        assertEquals("Test ru-sk", row.getString("dictionary"))
+        assertEquals("structured-content", row.getJSONArray("definitions").getJSONObject(0).getString("type"))
+    }
+
+    @Test
+    fun `gives entries of different dictionaries different ids, and searches only the requested ones`() {
+        import(DictionaryZip.russianSlovak(), DictionaryZip.russianEnglish())
+
+        val both = parse(queries.findTermsBulk("""{"terms":["книга"],"dictionaries":["Test ru-sk","Test ru-en"]}"""))
+        val one = parse(queries.findTermsBulk("""{"terms":["книга"],"dictionaries":["Test ru-en"]}"""))
+
+        assertEquals(2, both.map { it.getLong("id") }.toSet().size)
+        assertEquals(listOf("Test ru-en"), one.map { it.getString("dictionary") })
+    }
+
+    @Test
+    fun `finds by exact reading, by sequence, and frequencies and tags`() {
+        import(DictionaryZip.russianSlovak())
+
+        val exact = parse(queries.findTermsExactBulk("""{"items":[{"term":"книга","reading":"x"},{"term":"книга","reading":"кни́га"}],"dictionaries":["Test ru-sk"]}"""))
+        val bySequence = parse(queries.findTermsBySequenceBulk("""{"items":[{"query":2,"dictionary":"Test ru-sk"}]}"""))
+        val meta = parse(queries.findTermMetaBulk("""{"terms":["книга"],"dictionaries":["Test ru-sk"]}"""))
+        val tags = parse(queries.findTagMetaBulk("""{"items":[{"query":"?","dictionary":"Test ru-sk"},{"query":"ж","dictionary":"Test ru-sk"}]}"""))
+
+        assertEquals(listOf(1), exact.map { it.getInt("index") })
+        assertEquals(listOf("молоко" to "sequence"), bySequence.map { it.getString("term") to it.getString("matchSource") })
+        assertEquals(12, meta.single().getJSONObject("data").getInt("value"))
+        assertEquals(1 to "ženský rod", tags.single().run { getInt("index") to getString("notes") })
+    }
+
+    @Test
+    fun `describes dictionaries with their index, styles and term count`() = runBlocking {
+        import(DictionaryZip.russianSlovak(), DictionaryZip.russianEnglish())
+        repository.setEnabled(repository.load().first().id, false)
+
+        val info = parse(queries.getDictionaryInfo())
+        val enabled = parse(queries.getEnabledDictionaries())
+
+        assertEquals(listOf("Test ru-sk", "Test ru-en"), info.map { it.getString("title") })
+        assertEquals(7, info[0].getJSONObject("counts").getJSONObject("terms").getInt("total"))
+        assertEquals(3, info[0].getInt("format"))
+        assertTrue(info[0].getString("styles").startsWith("ol[data-sc-content"))
+        assertEquals(listOf("Test ru-en"), enabled.map { it.getString("title") })
+        assertEquals("ru" to "en", enabled.single().run { getString("sourceLanguage") to getString("targetLanguage") })
+    }
+
+    @Test
+    fun `ranks whole equivalents first, then parts of leading ones, then others, then examples`() {
+        import(
+            DictionaryZip("Ranks", "ru", "sk")
+                .term("example", senseWithExample("zaujímavý", "ru", "книга", "sk", "zaujímavá kniha"))
+                .term("late part", senses("a", "b", "c", "stará kniha"))
+                .term("early part", senses("stará kniha"))
+                .term("late whole", senses("a", "b", "c", "kniha"))
+                .term("whole, longer", senses("kniha, zväzok"))
+                .term("whole", senses("(tlačená) kniha")),
+        )
+
+        assertEquals(listOf("whole, longer", "whole", "late whole", "early part", "late part", "example"), reverseSearch("kniha"))
+    }
+
+    @Test
+    fun `prefers shorter definitions, then the dictionary with the higher priority`() {
+        import(
+            DictionaryZip("First", "ru", "sk").term("long", senses("kniha, zväzok")).term("short", senses("kniha")),
+            DictionaryZip("Second", "ru", "sk").term("second short", senses("kniha")),
+        )
+
+        assertEquals(listOf("short", "second short", "long"), reverseSearch("kniha"))
+    }
+
+    @Test
+    fun `matches whole words only, despite case and diacritics`() {
+        import(DictionaryZip.russianSlovak())
+
+        assertEquals(listOf("молоко"), reverseSearch("MLIEKO"))
+        assertEquals(listOf("ёлка"), reverseSearch("jedlicka"))
+        assertEquals(emptyList<String>(), reverseSearch("knih"))
+    }
+
+    @Test
+    fun `finds phrases before entries with the separate words`() {
+        import(
+            DictionaryZip("Phrases", "ru", "sk")
+                .term("apart", senses("stromček, celkom vianočný"))
+                .term("phrase", senses("ozdobený vianočný stromček")),
+        )
+
+        assertEquals(listOf("phrase", "apart"), reverseSearch("vianočný stromček"))
+    }
+
+    @Test
+    fun `never matches a phrase across two equivalents`() {
+        import(DictionaryZip("Phrases", "ru", "sk").term("x", senses("red, house")).term("y", senses("red house")))
+
+        // the entry with separate words still follows as a weaker match
+        assertEquals(listOf("y", "x"), reverseSearch("red house"))
+    }
+
+    @Test
+    fun `treats an infinitive as a whole equivalent and ranks the text above its base forms`() {
+        import(
+            DictionaryZip("Forms", "ru", "en")
+                .term("base form", senses("book"))
+                .term("text itself", senses("books"))
+                .term("verb", senses("to book"))
+                .term("part", senses("a kind of book")),
+        )
+
+        assertEquals(listOf("text itself", "base form", "verb", "part"), reverseSearch("books", "book"))
+    }
+
+    @Test
+    fun `never returns form-of entries or more than the limit`() {
+        val zip = DictionaryZip("Many", "ru", "sk").formOf("книгами", "kniha", "plural")
+        repeat(80) { zip.term("слово$it", senses("kniha")) }
+        import(zip)
+
+        val found = reverseSearch("kniha", limit = 50)
+
+        assertEquals(50, found.size)
+        assertTrue("книгами" !in found)
+    }
+
+    @Test
+    fun `survives characters that have a meaning in full-text queries`() {
+        import(DictionaryZip.russianSlovak())
+
+        for (text in listOf("\"kniha\"", "kniha*", "(kniha)", "kniha -mlieko^", "kniha:", "'kniha'")) reverseSearch(text)
+        assertEquals(emptyList<String>(), reverseSearch("\"", "***", ""))
+        assertEquals("книга", reverseSearch("\"kniha\"").first())
+    }
+}

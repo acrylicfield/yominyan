@@ -1,0 +1,200 @@
+package io.github.kraxen72.yominyan.lookup
+
+import io.github.kraxen72.yominyan.dictionary.Dictionary
+import io.github.kraxen72.yominyan.dictionary.DictionaryFile
+import io.github.kraxen72.yominyan.dictionary.DictionaryRepository
+import io.github.kraxen72.yominyan.dictionary.appendJsonString
+import io.github.kraxen72.yominyan.dictionary.toJsonArray
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * Answers the results page's database queries. Requests and answers are JSON; web/src/bridge.js and
+ * web/src/dictionary-database.js are the other side. Every method answers for many items at once.
+ */
+class DictionaryQueries(private val repository: DictionaryRepository) {
+
+    @Serializable
+    private class TermsRequest(val terms: List<String>, val dictionaries: List<String>)
+
+    @Serializable
+    private class TermWithReading(val term: String, val reading: String)
+
+    @Serializable
+    private class TermsWithReadingRequest(val items: List<TermWithReading>, val dictionaries: List<String>)
+
+    /** An item of a query in one dictionary: a sequence number or a tag's name. */
+    @Serializable
+    private class DictionaryItem(val query: JsonPrimitive, val dictionary: String)
+
+    @Serializable
+    private class DictionaryItemsRequest(val items: List<DictionaryItem>)
+
+    @Serializable
+    private class ReverseSearchRequest(
+        val forms: List<String>,
+        val articles: List<String>,
+        val dictionaries: List<String>,
+        val limit: Int,
+    )
+
+    fun findTermsBulk(request: String): String {
+        val (terms, dictionaries) = json.decodeFromString<TermsRequest>(request).run { terms.toJsonArray() to select(dictionaries) }
+        return rows {
+            for (dictionary in dictionaries) {
+                val matches = read(dictionary) { findTerms(terms) }
+                for (match in matches) addTerm(dictionary, match.index, if (match.matchedReading) "reading" else "term", match.row)
+            }
+        }
+    }
+
+    fun findTermsExactBulk(request: String): String {
+        val exactTerms = json.decodeFromString<TermsWithReadingRequest>(request)
+        return rows {
+            for (dictionary in select(exactTerms.dictionaries)) {
+                exactTerms.items.forEachIndexed { index, item ->
+                    read(dictionary) { findTermsExact(item.term, item.reading) }.forEach { addTerm(dictionary, index, "term", it) }
+                }
+            }
+        }
+    }
+
+    fun findTermsBySequenceBulk(request: String): String = rows {
+        json.decodeFromString<DictionaryItemsRequest>(request).items.forEachIndexed { index, item ->
+            val dictionary = select(listOf(item.dictionary)).firstOrNull() ?: return@forEachIndexed
+            read(dictionary) { findTermsBySequence(item.query.content.toLong()) }.forEach { addTerm(dictionary, index, "sequence", it) }
+        }
+    }
+
+    fun findTermMetaBulk(request: String): String {
+        val (terms, dictionaries) = json.decodeFromString<TermsRequest>(request).run { terms.toJsonArray() to select(dictionaries) }
+        return rows {
+            for (dictionary in dictionaries) {
+                for (match in read(dictionary) { findTermMeta(terms) }) {
+                    addRow {
+                        append("\"index\":").append(match.index)
+                        appendText("term", match.row.expression)
+                        appendText("mode", match.row.mode)
+                        appendText("dictionary", dictionary.title)
+                        append(",\"data\":").append(match.row.dataJson)
+                    }
+                }
+            }
+        }
+    }
+
+    fun findTagMetaBulk(request: String): String = rows {
+        json.decodeFromString<DictionaryItemsRequest>(request).items.forEachIndexed { index, item ->
+            val dictionary = select(listOf(item.dictionary)).firstOrNull() ?: return@forEachIndexed
+            val tag = repository.readFile(dictionary.id) { it.findTag(item.query.content) } ?: return@forEachIndexed
+            addRow {
+                append("\"index\":").append(index)
+                appendText("name", tag.name)
+                appendText("category", tag.category)
+                append(",\"order\":").append(tag.order)
+                appendText("notes", tag.notes)
+                append(",\"score\":").append(tag.score)
+                appendText("dictionary", dictionary.title)
+            }
+        }
+    }
+
+    /** Finds entries by the text of their definitions, best match first. */
+    fun reverseSearch(request: String): String {
+        val search = json.decodeFromString<ReverseSearchRequest>(request)
+        val dictionaries = select(search.dictionaries)
+        val ranked = ReverseSearch(search.forms, search.articles).run(dictionaries.size, search.limit) { index, query, limit ->
+            read(dictionaries[index]) { searchDefinitions(query, limit) }
+        }
+
+        val terms = ranked.groupBy({ it.dictionaryIndex }, { it.id }).mapValues { (index, ids) ->
+            read(dictionaries[index]) { findTermsById(ids) }.associateBy(DictionaryFile.Term::id)
+        }
+        return rows {
+            for (match in ranked) {
+                val term = terms.getValue(match.dictionaryIndex)[match.id] ?: continue
+                addTerm(dictionaries[match.dictionaryIndex], 0, "term", term)
+            }
+        }
+    }
+
+    /** Every dictionary as Yomitan's `Summary`: its `index.json`, its styles and its term count. */
+    fun getDictionaryInfo(): String = all().map { dictionary ->
+        val index = json.parseToJsonElement(dictionary.indexJson).jsonObject
+        JsonObject(
+            index + buildJsonObject {
+                put("title", dictionary.title)
+                put("revision", dictionary.revision)
+                put("styles", dictionary.styles)
+                putJsonObject("counts") { putJsonObject("terms") { put("total", dictionary.termCount) } }
+            },
+        )
+    }.toString()
+
+    fun getEnabledDictionaries(): String = all().filter(Dictionary::enabled).map { dictionary ->
+        buildJsonObject {
+            put("title", dictionary.title)
+            put("sourceLanguage", dictionary.sourceLanguage)
+            put("targetLanguage", dictionary.targetLanguage)
+        }
+    }.toString()
+
+    private fun all(): List<Dictionary> = repository.dictionaries.value.orEmpty()
+
+    private fun select(titles: List<String>): List<Dictionary> = titles.mapNotNull { title -> all().find { it.title == title } }
+
+    // a dictionary deleted during a lookup has no entries any more
+    private fun <T> read(dictionary: Dictionary, query: DictionaryFile.() -> List<T>): List<T> =
+        repository.readFile(dictionary.id, query).orEmpty()
+
+    private companion object {
+        val json = Json { ignoreUnknownKeys = true }
+
+        /**
+         * Yomitan expects ids that are unique across dictionaries: the upper bits are the
+         * dictionary's id. JavaScript numbers hold 53 bits exactly.
+         */
+        fun globalId(dictionary: Dictionary, termId: Long): Long = (dictionary.id shl 32) + termId
+
+        /** Builds a JSON array of objects; the definitions are already JSON and are copied as they are. */
+        inline fun rows(build: RowBuilder.() -> Unit): String = RowBuilder().apply(build).toString()
+    }
+
+    private class RowBuilder {
+        private val output = StringBuilder("[")
+
+        inline fun addRow(build: StringBuilder.() -> Unit) {
+            if (output.length > 1) output.append(',')
+            output.append('{')
+            output.build()
+            output.append('}')
+        }
+
+        fun addTerm(dictionary: Dictionary, index: Int, matchSource: String, term: DictionaryFile.Term) = addRow {
+            append("\"index\":").append(index)
+            append(",\"id\":").append(globalId(dictionary, term.id))
+            append(",\"score\":").append(term.score)
+            append(",\"sequence\":").append(term.sequence)
+            appendText("matchSource", matchSource)
+            appendText("term", term.expression)
+            appendText("reading", term.reading)
+            appendText("definitionTags", term.definitionTags)
+            appendText("termTags", term.termTags)
+            appendText("rules", term.rules)
+            appendText("dictionary", dictionary.title)
+            append(",\"definitions\":").append(term.glossaryJson)
+        }
+
+        fun StringBuilder.appendText(key: String, value: String) {
+            append(",\"").append(key).append("\":").appendJsonString(value)
+        }
+
+        override fun toString(): String = output.append(']').toString()
+    }
+}
