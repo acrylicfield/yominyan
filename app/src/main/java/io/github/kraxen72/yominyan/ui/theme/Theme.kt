@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.kraxen72.yominyan.settings.Settings
 import io.github.kraxen72.yominyan.settings.ThemeMode
 
-/** Material 3 Expressive with colors from the wallpaper, or Yominyan's own where that is off or unsupported. */
+/** Material 3 Expressive in Yominyan's pink, or with colors from the wallpaper if the user chose them. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun YominyanTheme(settings: Settings = Settings(), content: @Composable () -> Unit) {

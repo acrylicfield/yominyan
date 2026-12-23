@@ -44,6 +44,7 @@ import io.github.kraxen72.yominyan.Config
 import io.github.kraxen72.yominyan.R
 import io.github.kraxen72.yominyan.settings.PopupMode
 import io.github.kraxen72.yominyan.settings.Settings
+import io.github.kraxen72.yominyan.ui.CatEarsShape
 
 /**
  * The popup for a selection, as a bottom sheet or a floating card.
@@ -78,7 +79,9 @@ private fun SheetPopup(onClosed: () -> Unit, content: @Composable (background: C
     ModalBottomSheet(
         onDismissRequest = onClosed,
         sheetState = rememberBottomSheetState(SheetValue.Hidden),
+        shape = CatEarsShape(topCorner = 28.dp, bottomCorner = 0.dp),
         containerColor = background,
+        dragHandle = { BottomSheetDefaults.DragHandle(Modifier.padding(top = CatEarsShape.EAR_HEIGHT)) },
     ) {
         // as tall as the screen, so the sheet has a half and a full height to stop at
         Box(Modifier.fillMaxSize()) { content(background) }
@@ -113,7 +116,7 @@ private fun CardPopup(onClosed: () -> Unit, content: @Composable (background: Co
     ) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = CatEarsShape(topCorner = 28.dp, bottomCorner = 28.dp),
                 color = background,
                 shadowElevation = 6.dp,
                 modifier = Modifier
@@ -121,7 +124,7 @@ private fun CardPopup(onClosed: () -> Unit, content: @Composable (background: Co
                     .fillMaxHeight(Config.CARD_HEIGHT_FRACTION)
                     .testTag(CARD_TAG),
             ) {
-                Box(Modifier.padding(top = 12.dp)) { content(background) }
+                Box(Modifier.padding(top = CatEarsShape.EAR_HEIGHT + 12.dp)) { content(background) }
             }
         }
     }

@@ -24,7 +24,7 @@ enum class PopupMode { BottomSheet, FloatingCard }
 @Serializable
 data class Settings(
     val theme: ThemeMode = ThemeMode.System,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val popup: PopupMode = PopupMode.BottomSheet,
     val customCss: String = "",
     val historyEnabled: Boolean = true,
