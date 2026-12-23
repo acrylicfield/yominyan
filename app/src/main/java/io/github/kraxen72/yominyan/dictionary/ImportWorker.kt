@@ -42,8 +42,11 @@ class ImportWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
             onlyOne.withLock { import(file, languages) }
             Result.success()
         } catch (cancelled: CancellationException) {
-            // Android may also stop the work to continue it later, and then needs the file again
-            if (!isStopped || stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP) file.delete()
+            // Android may also stop the work to continue it later, and then needs the file again;
+            // before Android 12 the reason is unknown, so the file stays
+            val cancelledByUser = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP
+            if (!isStopped || cancelledByUser) file.delete()
             throw cancelled
         } catch (error: Exception) {
             Log.w(TAG, "Cannot import $title", error)
