@@ -149,14 +149,23 @@ internal class DictionaryFileWriter(file: File) : Closeable {
     )
     private val insertText = connection.prepare("INSERT INTO glossary_fts (rowid, leading, others, extras) VALUES (?, ?, ?, ?)")
 
+    // hashes of the defining rows so far
+    private val writtenRows = HashSet<Long>()
+
     var termCount = 0L
         private set
 
     var frequencyCount = 0L
         private set
 
+    /**
+     * Writes terms, except repeated ones. Some dictionaries have each headword twice, with composed
+     * and with decomposed letters, and those rows are equal once both are composed.
+     */
     fun writeTerms(terms: List<ImportedTerm>) = connection.transaction {
         for (term in terms) {
+            if (term.text != null && !writtenRows.add(hashOf(term))) continue
+
             val id = ++termCount
             insertTerm.reset()
             insertTerm.bindAll(
@@ -176,6 +185,12 @@ internal class DictionaryFileWriter(file: File) : Closeable {
 
             term.text?.let { writeText(id, it) }
         }
+    }
+
+    /** Two 32-bit hashes, so that different rows are practically never equal. */
+    private fun hashOf(term: ImportedTerm): Long {
+        val headword = listOf(term.expression, term.reading, term.definitionTags, term.termTags, term.rules, term.score, term.sequence)
+        return (headword.hashCode().toLong() shl 32) xor (term.glossaryJson.hashCode().toLong() and 0xFFFFFFFFL)
     }
 
     private fun writeText(id: Long, text: GlossaryText) {

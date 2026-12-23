@@ -21,6 +21,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.text.Normalizer
 
 private val RU_SK = Languages("ru", "sk")
 
@@ -80,6 +81,21 @@ class DictionaryImportTest {
 
         assertEquals("книга", match.row.expression)
         assertTrue(match.matchedReading)
+    }
+
+    @Test
+    fun `composes headwords and keeps one of two rows that differ only in that`() {
+        val composed = "лифтовой"
+        val decomposed = Normalizer.normalize(composed, Normalizer.Form.NFD)
+        val zip = DictionaryZip("Twins", "ru", "sk")
+            .term(decomposed, senses("výťahový"))
+            .term(composed, senses("výťahový"))
+            .term(composed, senses("another meaning"))
+
+        val dictionary = import(zip)
+
+        assertEquals(2, dictionary.termCount)
+        assertEquals(listOf("[${senses("výťahový")}]", "[${senses("another meaning")}]"), dictionary.find(composed).map { it.row.glossaryJson })
     }
 
     @Test

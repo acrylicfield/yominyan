@@ -162,7 +162,8 @@ export class Lookup {
  * @param {string} text
  */
 function normalizeText(text) {
-    return text.replace(/^[^\p{Letter}\p{Number}]+/u, '').replace(/\s+/gu, ' ').trim().slice(0, MAX_TEXT_LENGTH);
+    // text from PDFs and macOS often has "й" as two characters; the app stores it as one
+    return text.normalize('NFC').replace(/^[^\p{Letter}\p{Number}]+/u, '').replace(/\s+/gu, ' ').trim().slice(0, MAX_TEXT_LENGTH);
 }
 
 /** Yomitan's default options, with its recommended word-by-word scanning for these languages. */

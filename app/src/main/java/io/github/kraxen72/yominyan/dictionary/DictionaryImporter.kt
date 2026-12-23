@@ -14,6 +14,7 @@ import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.text.Normalizer
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
@@ -174,8 +175,8 @@ private suspend fun <T> JsonReader.readRows(batches: SendChannel<Rows>, wrap: (L
 
 /** `[expression, reading, definitionTags, rules, score, definitions, sequence, termTags]` */
 private fun JsonReader.readTerm(sourceLanguage: String): ImportedTerm {
-    val expression = nextString()
-    val reading = nextString()
+    val expression = precompose(nextString())
+    val reading = precompose(nextString())
     val definitionTags = nextStringOrEmpty()
     val rules = nextStringOrEmpty()
     val score = nextDouble().toLong()
@@ -192,7 +193,7 @@ private fun JsonReader.readTerm(sourceLanguage: String): ImportedTerm {
 
 /** `[expression, mode, data]` */
 private fun JsonReader.readTermMeta(): DictionaryFile.TermMeta {
-    val expression = nextString()
+    val expression = precompose(nextString())
     val mode = nextString()
     val data = StringBuilder().also(::copyValue)
     return DictionaryFile.TermMeta(expression, mode, data.toString())
@@ -206,6 +207,12 @@ private fun JsonReader.readTag() = DictionaryFile.Tag(
     notes = nextString(),
     score = nextDouble().toLong(),
 )
+
+/**
+ * Writes letters such as "й" as one character where they are a letter and a combining mark. The
+ * results page does the same with every text it looks up.
+ */
+private fun precompose(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFC)
 
 private fun JsonReader.nextStringOrEmpty(): String {
     if (peek() != JsonToken.NULL) return nextString()

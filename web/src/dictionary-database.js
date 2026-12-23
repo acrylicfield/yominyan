@@ -17,7 +17,9 @@ export class DictionaryDatabase {
      * @returns {Promise<import('dictionary-database').TermEntry[]>}
      */
     async findTermsBulk(terms, dictionaries) {
-        const rows = this._query('findTermsBulk', {terms, dictionaries: [...dictionaries.keys()]});
+        // the app stores every headword composed; lemmas in form-of entries may not be
+        const composedTerms = terms.map((term) => term.normalize('NFC'));
+        const rows = this._query('findTermsBulk', {terms: composedTerms, dictionaries: [...dictionaries.keys()]});
 
         // a row can match through its term and its reading, or through two of the terms
         const visited = new Set();

@@ -64,8 +64,8 @@ describe('lookup from Russian', () => {
         assert.equal(page.document.getElementById('found-in-definitions').hidden, true);
     });
 
-    for (const [text, headword] of [['Ёлка', 'ёлка'], ['моло́ко', 'молоко'], ['МОЛОКО', 'молоко'], ['«книга»', 'книга']]) {
-        it(`finds ${headword} when the text is ${text}`, async () => {
+    for (const [text, headword] of [['Ёлка', 'ёлка'], ['моло́ко', 'молоко'], ['МОЛОКО', 'молоко'], ['«книга»', 'книга'], ['книжный'.normalize('NFD'), 'книжный']]) {
+        it(`finds ${headword} when the text is ${text} (${text.length} characters)`, async () => {
             const page = openPage();
 
             await page.lookup(text);
