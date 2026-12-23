@@ -1,0 +1,69 @@
+package io.github.kraxen72.yominyan.lookup
+
+import android.util.Log
+import android.webkit.JavascriptInterface
+
+/**
+ * The methods the results page calls (web/src/bridge.js). The WebView runs them on a thread of its
+ * own, and the page waits for their results.
+ */
+@Suppress("unused") // called from JavaScript
+class ResultsBridge(private val queries: DictionaryQueries, private val page: Page) {
+
+    /** What the bridge passes on to the app, on the WebView's thread. */
+    interface Page {
+        fun settingsJson(): String
+        fun customCss(): String
+        fun onResultsHeight(height: Int)
+        fun onOpenQuery(query: String)
+        fun onOpenDictionaries()
+    }
+
+    @JavascriptInterface
+    fun findTermsBulk(request: String): String = queries.findTermsBulk(request)
+
+    @JavascriptInterface
+    fun findTermsExactBulk(request: String): String = queries.findTermsExactBulk(request)
+
+    @JavascriptInterface
+    fun findTermsBySequenceBulk(request: String): String = queries.findTermsBySequenceBulk(request)
+
+    @JavascriptInterface
+    fun findTermMetaBulk(request: String): String = queries.findTermMetaBulk(request)
+
+    @JavascriptInterface
+    fun findTagMetaBulk(request: String): String = queries.findTagMetaBulk(request)
+
+    @JavascriptInterface
+    fun reverseSearch(request: String): String = queries.reverseSearch(request)
+
+    @JavascriptInterface
+    fun getDictionaryInfo(): String = queries.getDictionaryInfo()
+
+    @JavascriptInterface
+    fun getEnabledDictionaries(): String = queries.getEnabledDictionaries()
+
+    @JavascriptInterface
+    fun getSettings(): String = page.settingsJson()
+
+    @JavascriptInterface
+    fun getCustomCss(): String = page.customCss()
+
+    @JavascriptInterface
+    fun openQuery(query: String) = page.onOpenQuery(query)
+
+    @JavascriptInterface
+    fun openDictionaries() = page.onOpenDictionaries()
+
+    @JavascriptInterface
+    fun onResultsHeight(height: Int) = page.onResultsHeight(height)
+
+    @JavascriptInterface
+    fun log(message: String) {
+        Log.w("ResultsPage", message)
+    }
+
+    companion object {
+        const val NAME = "YominyanBridge"
+    }
+}

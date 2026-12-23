@@ -33,12 +33,6 @@ window.yominyan = {
         }
     },
 
-    /** Empties the page. */
-    clear() {
-        ++latestLookup;
-        void ready.then(() => { page.clear(); });
-    },
-
     /** Reads dictionaries, styles and settings again after they changed. */
     refresh() {
         void ready.then(() => {

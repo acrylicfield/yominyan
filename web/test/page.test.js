@@ -89,7 +89,7 @@ describe('lookup from Russian', () => {
 
         // Yomitan adds a second, hidden group with the average
         assert.equal(page.texts('.frequency-value-list')[0], '123');
-        assert.equal(page.document.querySelector('.tag[data-details="ж"]')?.dataset.category, 'partOfSpeech');
+        assert.equal(page.document.querySelector('.tag[data-details="ženský rod"]')?.dataset.category, 'partOfSpeech');
     });
 
     it('asks the database once per translator query, however long the text is', async () => {
@@ -194,7 +194,7 @@ describe('page', () => {
 
         assert.equal(page.document.getElementById('no-dictionaries').hidden, false);
         assert.equal(page.document.getElementById('no-results').hidden, true);
-        assert.deepEqual(page.native.openedInApp, ['']);
+        assert.equal(page.native.openedDictionaries, 1);
     });
 
     it('shows only the latest lookup when several overlap', async () => {
@@ -203,16 +203,6 @@ describe('page', () => {
         await Promise.all([page.lookup('книга'), page.lookup('молоко'), page.lookup('ёлка')]);
 
         assert.deepEqual(page.headwords('dictionary-entries'), ['ёлка']);
-    });
-
-    it('removes the previous results when it is cleared', async () => {
-        const page = openPage();
-        await page.lookup('книга');
-
-        page.window.yominyan.clear();
-        await new Promise((resolve) => { setTimeout(resolve, 0); });
-
-        assert.deepEqual(page.headwords('dictionary-entries'), []);
     });
 
     it('applies custom CSS after the styles of dictionaries, which stay limited to their own entries', async () => {

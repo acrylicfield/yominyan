@@ -85,7 +85,7 @@ export class FakeNativeBridge {
         this.customCss = '';
         this.calls = [];
         this.openedQueries = [];
-        this.openedInApp = [];
+        this.openedDictionaries = 0;
         this.heights = [];
         this.errors = [];
 
@@ -116,7 +116,7 @@ export class FakeNativeBridge {
 
     openQuery(query) { this.openedQueries.push(query); }
 
-    openInApp(query) { this.openedInApp.push(query); }
+    openDictionaries() { ++this.openedDictionaries; }
 
     onResultsHeight(height) { this.heights.push(height); }
 

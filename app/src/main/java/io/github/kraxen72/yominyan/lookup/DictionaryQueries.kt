@@ -5,6 +5,7 @@ import io.github.kraxen72.yominyan.dictionary.DictionaryFile
 import io.github.kraxen72.yominyan.dictionary.DictionaryRepository
 import io.github.kraxen72.yominyan.dictionary.appendJsonString
 import io.github.kraxen72.yominyan.dictionary.toJsonArray
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -145,7 +146,8 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
         }
     }.toString()
 
-    private fun all(): List<Dictionary> = repository.dictionaries.value.orEmpty()
+    // waits when the page asks before the list is loaded, which happens right after the app starts
+    private fun all(): List<Dictionary> = repository.dictionaries.value ?: runBlocking { repository.load() }
 
     private fun select(titles: List<String>): List<Dictionary> = titles.mapNotNull { title -> all().find { it.title == title } }
 

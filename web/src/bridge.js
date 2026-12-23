@@ -58,13 +58,9 @@ export class Bridge {
         this._native.openQuery(query);
     }
 
-    /**
-     * Opens the main app: its search with `query`, or its dictionaries when `query` is empty.
-     *
-     * @param {string} query
-     */
-    openInApp(query) {
-        this._native.openInApp(query);
+    /** Opens the list of dictionaries in the app. */
+    openDictionaries() {
+        this._native.openDictionaries();
     }
 
     /**

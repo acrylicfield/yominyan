@@ -20,7 +20,7 @@ export class ResultsPage {
 
         getElement('open-dictionaries').addEventListener('click', (event) => {
             event.preventDefault();
-            bridge.openInApp('');
+            bridge.openDictionaries();
         });
     }
 
@@ -53,7 +53,7 @@ export class ResultsPage {
     async show({headwords, definitionMatches, searchedForms, hasDictionaries}) {
         const token = {};
         this._token = token;
-        this.clear();
+        this._clear();
 
         const isEmpty = headwords.length === 0 && definitionMatches.length === 0;
         getElement('no-results').hidden = !(isEmpty && hasDictionaries);
@@ -77,8 +77,7 @@ export class ResultsPage {
         this._reportHeight();
     }
 
-    /** Removes all results and scrolls to the top. */
-    clear() {
+    _clear() {
         this._notification.close();
         for (const id of ['dictionary-entries', 'definition-matches']) { getElement(id).replaceChildren(); }
         window.scrollTo(0, 0);

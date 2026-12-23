@@ -1,0 +1,220 @@
+package io.github.kraxen72.yominyan.lookup
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.MutableContextWrapper
+import android.graphics.Color
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import io.github.kraxen72.yominyan.dictionary.DictionaryRepository
+import io.github.kraxen72.yominyan.dictionary.appendJsonString
+import io.github.kraxen72.yominyan.settings.SettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * The one WebView that shows results. It loads its page once, early in the life of the app, and
+ * then moves between the popup and the app, because loading takes longer than a lookup.
+ *
+ * Use it on the main thread.
+ *
+ * @param mainScope runs on the main thread for as long as the app does
+ */
+class ResultsPage(
+    context: Context,
+    dictionaries: DictionaryRepository,
+    private val settings: SettingsStore,
+    private val mainScope: CoroutineScope,
+) {
+    /** A place that shows the results, and what it does when the user leaves them through a link. */
+    interface Host {
+        fun onOpenQuery(query: String)
+        fun onOpenDictionaries()
+    }
+
+    /** Theme of the screen around the page. */
+    data class Appearance(val dark: Boolean, val backgroundColor: Int)
+
+    private val application = context.applicationContext
+    private val queries = DictionaryQueries(dictionaries)
+
+    private var webView: ResultsWebView? = null
+    private var container: ViewGroup? = null
+    private var host: Host? = null
+    private var request: LookupRequest? = null
+    private var pageLoaded = false
+
+    @Volatile
+    private var appearance = Appearance(dark = false, backgroundColor = Color.WHITE)
+
+    init {
+        createWebView()
+        mainScope.launch {
+            combine(dictionaries.dictionaries.filterNotNull(), settings.settings.filterNotNull().map { it.customCss }, ::Pair)
+                .distinctUntilChanged()
+                // the page reads the first values itself when it loads
+                .drop(1)
+                .collect { refresh() }
+        }
+    }
+
+    /** Whether [container] is where the page is now. */
+    fun isIn(container: ViewGroup): Boolean = this.container === container
+
+    /** Moves the page into [container], empty until the next [lookup]. */
+    fun attach(container: ViewGroup, host: Host) {
+        this.host = host
+        if (this.container === container) return
+        this.container = container
+        request = null
+        webView?.let(::moveIntoContainer)
+    }
+
+    /** Takes the page out of [container], unless it has already moved elsewhere. */
+    fun detach(container: ViewGroup) {
+        if (this.container !== container) return
+        container.removeAllViews()
+        (webView?.context as? MutableContextWrapper)?.baseContext = application
+        this.container = null
+        host = null
+        request = null
+    }
+
+    /** Shows the results for [request], unless the page shows them already. */
+    fun lookup(request: LookupRequest) {
+        if (request == this.request) return
+        this.request = request
+        runLookup()
+    }
+
+    fun setAppearance(appearance: Appearance) {
+        if (appearance == this.appearance) return
+        this.appearance = appearance
+        run("refreshAppearance()")
+    }
+
+    private fun refresh() {
+        run("refresh()")
+        runLookup()
+    }
+
+    private fun runLookup() {
+        val (text, direction) = request ?: return
+        run(StringBuilder("lookup(").appendJsonString(text).append(",'").append(direction.id).append("')").toString())
+    }
+
+    /** Calls the page's `window.yominyan`. Before the page is loaded, [onPageLoaded] catches up instead. */
+    private fun run(call: String) {
+        if (pageLoaded) webView?.evaluateJavascript("yominyan.$call", null)
+    }
+
+    private fun onPageLoaded() {
+        pageLoaded = true
+        runLookup()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    private fun createWebView() {
+        // a WebView keeps its context, so the wrapper lets it use each activity it is shown in
+        val view = ResultsWebView(MutableContextWrapper(application))
+        view.settings.javaScriptEnabled = true
+        view.settings.allowFileAccess = false
+        view.settings.allowContentAccess = false
+        view.setBackgroundColor(Color.TRANSPARENT)
+        view.webViewClient = Client()
+        view.addJavascriptInterface(ResultsBridge(queries, BridgePage()), ResultsBridge.NAME)
+
+        webView = view
+        pageLoaded = false
+        view.loadUrl(PAGE_URL)
+        if (container != null) moveIntoContainer(view)
+    }
+
+    private fun moveIntoContainer(view: ResultsWebView) {
+        val container = container ?: return
+        (view.parent as? ViewGroup)?.removeView(view)
+        (view.context as MutableContextWrapper).baseContext = container.context
+        view.settings.textZoom = (container.resources.configuration.fontScale * 100).toInt()
+        // stays invisible until it shows this place's own results
+        view.alpha = 0f
+        container.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    }
+
+    /** Runs on the WebView's thread; moves to the main thread for everything but plain reads. */
+    private inner class BridgePage : ResultsBridge.Page {
+
+        override fun settingsJson(): String = buildJsonObject {
+            val (dark, backgroundColor) = appearance
+            put("theme", if (dark) "dark" else "light")
+            put("backgroundColor", "#%06x".format(backgroundColor and 0xFFFFFF))
+        }.toString()
+
+        // waits when the page loads before the settings do
+        override fun customCss(): String = runBlocking { settings.settings.filterNotNull().first() }.customCss
+
+        override fun onResultsHeight(height: Int) {
+            mainScope.launch {
+                val view = webView ?: return@launch
+                // waits until the new results are drawn, so the ones before never flash up
+                view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) {
+                        if (request != null) view.alpha = 1f
+                    }
+                })
+            }
+        }
+
+        override fun onOpenQuery(query: String) {
+            mainScope.launch { host?.onOpenQuery(query) }
+        }
+
+        override fun onOpenDictionaries() {
+            mainScope.launch { host?.onOpenDictionaries() }
+        }
+    }
+
+    private inner class Client : WebViewClient() {
+
+        override fun onPageFinished(view: WebView, url: String) = onPageLoaded()
+
+        /** Opens links to websites in the browser. */
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val intent = Intent(Intent.ACTION_VIEW, request.url).addCategory(Intent.CATEGORY_BROWSABLE)
+            try {
+                (container?.context as? Activity)?.startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                // no browser is installed
+            }
+            return true
+        }
+
+        /** Android ends the page's process when memory is short; loads the page again. */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            (view.parent as? ViewGroup)?.removeView(view)
+            view.destroy()
+            createWebView()
+            return true
+        }
+    }
+
+    private companion object {
+        const val PAGE_URL = "file:///android_asset/web/index.html"
+    }
+}
