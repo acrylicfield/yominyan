@@ -156,7 +156,11 @@ private fun HistoryGroup(settings: Settings, actions: SettingsActions) {
     }
 
     if (editsLimit) {
-        HistoryLimitDialog(settings.historyLimit, onSave = { limit -> actions.update { it.copy(historyLimit = limit) } }, onDismiss = { editsLimit = false })
+        HistoryLimitDialog(
+            limit = settings.historyLimit,
+            onSave = { limit -> actions.update { it.copy(historyLimit = limit) } },
+            onDismiss = { editsLimit = false },
+        )
     }
     if (confirmsClear) ClearHistoryDialog(actions.clearHistory, onDismiss = { confirmsClear = false })
 }

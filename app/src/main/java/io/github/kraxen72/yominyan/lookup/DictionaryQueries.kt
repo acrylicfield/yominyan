@@ -46,11 +46,14 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     )
 
     fun findTermsBulk(request: String): String {
-        val (terms, dictionaries) = json.decodeFromString<TermsRequest>(request).run { terms.toJsonArray() to select(dictionaries) }
+        val search = json.decodeFromString<TermsRequest>(request)
+        val termsJson = search.terms.toJsonArray()
         return rows {
-            for (dictionary in dictionaries) {
-                val matches = read(dictionary) { findTerms(terms) }
-                for (match in matches) addTerm(dictionary, match.index, if (match.matchedReading) "reading" else "term", match.row)
+            for (dictionary in select(search.dictionaries)) {
+                for (match in read(dictionary) { findTerms(termsJson) }) {
+                    val matchSource = if (match.matchedReading) "reading" else "term"
+                    addTerm(dictionary, match.index, matchSource, match.row)
+                }
             }
         }
     }
@@ -74,10 +77,11 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     }
 
     fun findTermMetaBulk(request: String): String {
-        val (terms, dictionaries) = json.decodeFromString<TermsRequest>(request).run { terms.toJsonArray() to select(dictionaries) }
+        val search = json.decodeFromString<TermsRequest>(request)
+        val termsJson = search.terms.toJsonArray()
         return rows {
-            for (dictionary in dictionaries) {
-                for (match in read(dictionary) { findTermMeta(terms) }) {
+            for (dictionary in select(search.dictionaries)) {
+                for (match in read(dictionary) { findTermMeta(termsJson) }) {
                     addRow {
                         append("\"index\":").append(match.index)
                         appendText("term", match.row.expression)

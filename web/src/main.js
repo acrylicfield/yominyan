@@ -7,7 +7,7 @@ const page = new ResultsPage(bridge);
 const lookup = new Lookup(bridge);
 const ready = page.prepare();
 
-/** Shows an error in the app's log instead of losing it in the page. */
+/** Writes an error to the app's log, because the page has no console anyone reads. */
 function report(error) {
     bridge.log(error.stack ?? String(error));
 }

@@ -97,7 +97,6 @@ fun YominyanApp(
     // what another app or the popup asks for is on a tab
     LaunchedEffect(tab, sentQuery) { page = null }
 
-    val dictionaries by app.dictionaries.dictionaries.collectAsStateWithLifecycle()
     val questions by app.imports.questions.collectAsStateWithLifecycle()
     val tabStates = rememberSaveableStateHolder()
 
@@ -107,40 +106,32 @@ fun YominyanApp(
                 null -> TabScaffold(tab, onTabChange) {
                     // keeps what the user typed and scrolled to in the other tabs
                     tabStates.SaveableStateProvider(tab) {
-                        when (tab) {
-                            Tab.Search -> SearchTab(app, settings, sentQuery, historyActions, onOpenDictionaries = { onTabChange(Tab.Dictionaries) })
-                            Tab.Dictionaries -> {
-                                val running by app.imports.imports.collectAsStateWithLifecycle(emptyList())
-                                val rejected by app.imports.rejected.collectAsStateWithLifecycle()
-                                DictionariesScreen(dictionaries, rejected + running, dictionariesActions.copy(open = { page = Page.DictionaryDetails(it) }))
-                            }
-                            Tab.Settings -> SettingsScreen(
-                                settings,
-                                settingsActions.copy(editCustomCss = { page = Page.CustomCss }, openAbout = { page = Page.About }),
-                                snackbars,
-                            )
-                        }
-                    }
-                }
-
-                is Page.DictionaryDetails -> {
-                    val dictionary = dictionaries?.find { it.id == shown.id }
-                    if (dictionary == null) {
-                        // deleted, or replaced by an import
-                        LaunchedEffect(dictionaries) { if (dictionaries != null) page = null }
-                    } else {
-                        DictionaryDetailsScreen(
-                            dictionary = dictionary,
-                            onLanguagesChange = { app.scope.launch { app.dictionaries.setLanguages(dictionary.id, it) } },
-                            onReimport = {
-                                page = null
-                                dictionariesActions.import()
-                            },
-                            onDelete = { app.scope.launch { app.dictionaries.delete(dictionary.id) } },
-                            onClose = { page = null },
+                        TabContent(
+                            app = app,
+                            settings = settings,
+                            tab = tab,
+                            sentQuery = sentQuery,
+                            snackbars = snackbars,
+                            historyActions = historyActions,
+                            dictionariesActions = dictionariesActions.copy(open = { page = Page.DictionaryDetails(it) }),
+                            settingsActions = settingsActions.copy(
+                                editCustomCss = { page = Page.CustomCss },
+                                openAbout = { page = Page.About },
+                            ),
+                            onOpenDictionaries = { onTabChange(Tab.Dictionaries) },
                         )
                     }
                 }
+
+                is Page.DictionaryDetails -> DictionaryDetailsPage(
+                    app = app,
+                    dictionaryId = shown.id,
+                    onReimport = {
+                        page = null
+                        dictionariesActions.import()
+                    },
+                    onClose = { page = null },
+                )
 
                 Page.CustomCss -> CustomCssScreen(
                     css = settings.customCss,
@@ -156,6 +147,53 @@ fun YominyanApp(
     questions.firstOrNull()?.let { question ->
         ImportDialog(question, onAccept = { app.imports.accept(question, it) }, onDecline = { app.imports.decline(question) })
     }
+}
+
+@Composable
+private fun TabContent(
+    app: YominyanApplication,
+    settings: Settings,
+    tab: Tab,
+    sentQuery: SentQuery?,
+    snackbars: SnackbarHostState,
+    historyActions: HistoryActions,
+    dictionariesActions: DictionariesActions,
+    settingsActions: SettingsActions,
+    onOpenDictionaries: () -> Unit,
+) {
+    when (tab) {
+        Tab.Search -> SearchTab(app, settings, sentQuery, historyActions, onOpenDictionaries)
+        Tab.Dictionaries -> DictionariesTab(app, dictionariesActions)
+        Tab.Settings -> SettingsScreen(settings, settingsActions, snackbars)
+    }
+}
+
+@Composable
+private fun DictionariesTab(app: YominyanApplication, actions: DictionariesActions) {
+    val dictionaries by app.dictionaries.dictionaries.collectAsStateWithLifecycle()
+    val imports by app.imports.imports.collectAsStateWithLifecycle(emptyList())
+    val rejected by app.imports.rejected.collectAsStateWithLifecycle()
+
+    DictionariesScreen(dictionaries, rejected + imports, actions)
+}
+
+/** The details of a dictionary; closes when the dictionary is deleted or replaced by an import. */
+@Composable
+private fun DictionaryDetailsPage(app: YominyanApplication, dictionaryId: Long, onReimport: () -> Unit, onClose: () -> Unit) {
+    val dictionaries by app.dictionaries.dictionaries.collectAsStateWithLifecycle()
+    val dictionary = dictionaries?.find { it.id == dictionaryId }
+    if (dictionary == null) {
+        LaunchedEffect(dictionaries) { if (dictionaries != null) onClose() }
+        return
+    }
+
+    DictionaryDetailsScreen(
+        dictionary = dictionary,
+        onLanguagesChange = { app.scope.launch { app.dictionaries.setLanguages(dictionary.id, it) } },
+        onReimport = onReimport,
+        onDelete = { app.scope.launch { app.dictionaries.delete(dictionary.id) } },
+        onClose = onClose,
+    )
 }
 
 @Composable

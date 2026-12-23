@@ -24,7 +24,12 @@ fun EmptyState(title: String, modifier: Modifier = Modifier, hint: String? = nul
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(painterResource(R.drawable.ic_cat), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+        Icon(
+            painterResource(R.drawable.ic_cat),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(72.dp),
+        )
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         if (hint != null) {
             Text(

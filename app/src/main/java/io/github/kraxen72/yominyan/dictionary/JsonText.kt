@@ -12,7 +12,13 @@ internal fun StringBuilder.appendJsonString(text: String): StringBuilder {
         if (character >= ' ' && character != '"' && character != '\\') continue
 
         append(text, copied, i).append('\\')
-        if (character >= ' ') append(character) else append("u00").append(HEX[character.code shr 4]).append(HEX[character.code and 15])
+        if (character >= ' ') {
+            append(character)
+        } else {
+            val highDigit = HEX[character.code shr 4]
+            val lowDigit = HEX[character.code and 15]
+            append("u00").append(highDigit).append(lowDigit)
+        }
         copied = i + 1
     }
     return append(text, copied, text.length).append('"')

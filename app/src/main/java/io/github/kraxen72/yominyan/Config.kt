@@ -3,7 +3,7 @@ package io.github.kraxen72.yominyan
 /** Yominyan's tunable numbers and fixed addresses. */
 object Config {
 
-    const val REPOSITORY_URL = "https://github.com/KraXen72/yominyan"
+    const val REPOSITORY_URL = "https://github.com/acrylicfield/yominyan"
     const val YOMITAN_URL = "https://github.com/yomidevs/yomitan"
 
     // Import

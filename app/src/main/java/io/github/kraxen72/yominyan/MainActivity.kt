@@ -70,7 +70,17 @@ class MainActivity : ComponentActivity() {
             val dark = loaded.theme.isDark()
             LaunchedEffect(dark) { matchSystemBars(dark) }
             YominyanTheme(loaded) {
-                YominyanApp(app, loaded, tab, onTabChange = { tab = it }, sentQuery, snackbars, historyActions, dictionariesActions, settingsActions)
+                YominyanApp(
+                    app = app,
+                    settings = loaded,
+                    tab = tab,
+                    onTabChange = { tab = it },
+                    sentQuery = sentQuery,
+                    snackbars = snackbars,
+                    historyActions = historyActions,
+                    dictionariesActions = dictionariesActions,
+                    settingsActions = settingsActions,
+                )
             }
         }
     }

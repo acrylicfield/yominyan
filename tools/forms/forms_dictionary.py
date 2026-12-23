@@ -72,9 +72,10 @@ def merge_analyses(analyses: list[Analysis]) -> list[Analysis]:
 def _merge_category(analyses: list[Analysis], category: str) -> list[Analysis]:
     groups: dict[tuple, list[str]] = defaultdict(list)
     for analysis in analyses:
-        others = tuple(sorted((key, label) for key, label in analysis.items() if key != category))
+        others = dict(analysis)
+        label = others.pop(category, "")
         # tells analyses with and without the category apart
-        groups[(category in analysis, others)].append(analysis.get(category, ""))
+        groups[(category in analysis, tuple(sorted(others.items())))].append(label)
 
     merged = []
     for (has_category, others), labels in groups.items():
@@ -102,7 +103,12 @@ def _label_rank(label: str) -> tuple[int, str]:
 
 def labels_of(analysis: Analysis) -> list[str]:
     """Returns the labels in the order readers expect; forms without grammar get ``form``."""
-    return [analysis[category] for category in CATEGORIES if category in analysis] or ["form"]
+    labels = [
+        analysis[category]
+        for category in CATEGORIES
+        if category in analysis
+    ]  # fmt: skip
+    return labels or ["form"]
 
 
 def normalize_lemma(text: str) -> str:
@@ -206,7 +212,7 @@ def parse_arguments(description: str, default_output: str) -> argparse.Namespace
         metavar="ZIP",
         help="keep only forms of headwords in these Yomitan dictionaries (recommended: the output is much smaller)",
     )
-    parser.add_argument("--source", type=Path, metavar="FILE", help="use this file instead of downloading the source")
+    parser.add_argument("--source", type=Path, metavar="FILE", help="read this file; downloads nothing")
     parser.add_argument("-o", "--output", type=Path, default=Path(default_output), metavar="ZIP")
     return parser.parse_args()
 

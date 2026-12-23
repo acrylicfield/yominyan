@@ -62,7 +62,7 @@ private class GlossaryTextCollector(private val sourceLanguage: String?) {
                 "text" -> line.append(definition.text("text").orEmpty())
                 "structured-content" -> addContent(definition["content"])
             }
-            // [lemma, rules]: names another entry instead of defining this one
+            // [lemma, rules]: names another entry and has no definition
             is JsonArray -> Unit
         }
         endLine()

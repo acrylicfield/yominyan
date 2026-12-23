@@ -82,7 +82,7 @@ class ResultsWebView(context: Context) : WebView(context) {
     /**
      * Offers a scroll of [distance] pixels, positive towards the end of the page, to the sheet.
      *
-     * @return whether the sheet moved instead of the page
+     * @return whether the sheet moved, so the page must stay still
      */
     private fun moveParent(distance: Int): Boolean {
         consumed.fill(0)

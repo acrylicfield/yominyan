@@ -37,8 +37,8 @@ class History(
     /** Adds a text, or moves it to the top, unless the user turned history off. */
     suspend fun add(query: String) {
         val text = query.trim()
-        val (enabled, limit) = settings.settings.filterNotNull().first().run { historyEnabled to historyLimit }
-        if (!enabled || text.isEmpty()) return
+        val currentSettings = settings.settings.filterNotNull().first()
+        if (!currentSettings.historyEnabled || text.isEmpty()) return
 
         database.access { connection ->
             connection.transaction {
@@ -49,7 +49,7 @@ class History(
                     """,
                     text, clock.millis(),
                 )
-                connection.execute(DELETE_OLDEST, limit)
+                connection.execute(DELETE_OLDEST, currentSettings.historyLimit)
             }
         }
         reload()

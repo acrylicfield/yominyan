@@ -27,7 +27,11 @@ fun ImportDialog(question: ImportQuestion, onAccept: (Languages) -> Unit, onDecl
     AlertDialog(
         onDismissRequest = onDecline,
         title = {
-            Text(if (replaced == null) stringResource(R.string.import_languages_title) else stringResource(R.string.import_replace_title, question.title))
+            val title = when (replaced) {
+                null -> stringResource(R.string.import_languages_title)
+                else -> stringResource(R.string.import_replace_title, question.title)
+            }
+            Text(title)
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {

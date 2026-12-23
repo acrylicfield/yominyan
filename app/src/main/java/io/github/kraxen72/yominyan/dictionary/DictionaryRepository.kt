@@ -89,26 +89,32 @@ class DictionaryRepository(
         }
     }
 
+    /** What a new import takes over from the dictionary with the same title. */
+    private class Replaced(val id: Long, val position: Long, val enabled: Boolean)
+
     private suspend fun add(imported: Dictionary, newFile: File): Dictionary {
-        var replacedId: Long? = null
+        var replaced: Replaced? = null
         val id = database.access { connection ->
             connection.transaction {
-                val replaced = connection.query("SELECT id, position, enabled FROM dictionaries WHERE title = ?", imported.title) {
-                    Triple(it.getLong(0), it.getLong(1), it.getLong(2) == 1L)
-                }.firstOrNull()
-                replacedId = replaced?.first
-                if (replaced != null) connection.execute("DELETE FROM dictionaries WHERE id = ?", replaced.first)
+                replaced = connection.findByTitle(imported.title)
+                replaced?.let { connection.execute("DELETE FROM dictionaries WHERE id = ?", it.id) }
 
-                val position = replaced?.second ?: connection.nextPosition()
-                val newId = connection.insert(imported.copy(enabled = replaced?.third ?: true), position)
+                val enabled = replaced?.enabled ?: true
+                val position = replaced?.position ?: connection.nextPosition()
+                val newId = connection.insert(imported.copy(enabled = enabled), position)
                 if (!newFile.renameTo(fileOf(newId))) throw IOException("Cannot move the imported dictionary into place")
                 newId
             }
         }
 
-        replacedId?.let(::deleteFile)
+        replaced?.let { deleteFile(it.id) }
         return reload().first { it.id == id }
     }
+
+    private fun SQLiteConnection.findByTitle(title: String): Replaced? =
+        query("SELECT id, position, enabled FROM dictionaries WHERE title = ?", title) {
+            Replaced(id = it.getLong(0), position = it.getLong(1), enabled = it.getLong(2) == 1L)
+        }.firstOrNull()
 
     private fun SQLiteConnection.nextPosition(): Long =
         query("SELECT ifnull(max(position) + 1, 0) FROM dictionaries") { it.getLong(0) }.single()
