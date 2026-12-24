@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.svg" alt="Yominyan icon: a dictionary with cat ears" width="96"></p>
+
 # Yominyan
 
 An offline Android dictionary for [Yomitan](https://github.com/yomidevs/yomitan) dictionaries.
