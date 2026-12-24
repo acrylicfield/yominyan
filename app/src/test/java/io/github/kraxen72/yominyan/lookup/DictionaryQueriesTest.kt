@@ -206,6 +206,19 @@ class DictionaryQueriesTest {
     }
 
     @Test
+    fun `says which words exist as headwords and in definitions, and how often`() {
+        import(DictionaryZip.russianSlovak(), DictionaryZip.russianEnglish())
+        val dictionaries = """["Test ru-sk","Test ru-en"]"""
+        fun known(json: String) = parse(json).associate { it.getString("term") to it.getLong("count") }
+
+        val headwords = known(queries.findKnownHeadwords("""{"terms":["кннга","книга","книгами"],"dictionaries":$dictionaries}"""))
+        val words = known(queries.findKnownWords("""{"terms":["knina","kniha","jedlicka","book"],"dictionaries":$dictionaries}"""))
+
+        assertEquals(mapOf("книга" to 2L, "книгами" to 1L), headwords)
+        assertEquals(mapOf("kniha" to 3L, "jedlicka" to 1L, "book" to 1L), words)
+    }
+
+    @Test
     fun `never returns form-of entries or more than the limit`() {
         val zip = DictionaryZip("Many", "ru", "sk").formOf("книгами", "kniha", "plural")
         repeat(80) { zip.term("слово$it", senses("kniha")) }

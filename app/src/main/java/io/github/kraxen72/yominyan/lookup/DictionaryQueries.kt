@@ -122,6 +122,31 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
         }
     }
 
+    /** Returns which of the terms are headwords, and in how many of the dictionaries. */
+    fun findKnownHeadwords(request: String): String = countKnown(request) { terms ->
+        findKnownHeadwords(terms).map { DictionaryFile.Word(it, entryCount = 1) }
+    }
+
+    /** Returns which of the words occur in definitions, and in how many entries. */
+    fun findKnownWords(request: String): String = countKnown(request, DictionaryFile::findKnownWords)
+
+    private fun countKnown(request: String, find: DictionaryFile.(termsJson: String) -> List<DictionaryFile.Word>): String {
+        val search = json.decodeFromString<TermsRequest>(request)
+        val termsJson = search.terms.toJsonArray()
+        val counts = LinkedHashMap<String, Long>()
+        for (dictionary in select(search.dictionaries)) {
+            for (word in read(dictionary) { find(termsJson) }) counts.merge(word.text, word.entryCount, Long::plus)
+        }
+        return rows {
+            for ((term, count) in counts) {
+                addRow {
+                    append("\"count\":").append(count)
+                    appendText("term", term)
+                }
+            }
+        }
+    }
+
     /** Finds entries by the text of their definitions, best match first. */
     fun reverseSearch(request: String): String {
         val search = json.decodeFromString<ReverseSearchRequest>(request)

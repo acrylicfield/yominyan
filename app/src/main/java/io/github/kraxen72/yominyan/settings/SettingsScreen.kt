@@ -148,6 +148,9 @@ private fun ResultsGroup(settings: Settings, actions: SettingsActions) {
         segment { shapes ->
             Segment(shapes) { FontSizeChoice(settings.fontSize) { size -> actions.update { it.copy(fontSize = size) } } }
         }
+        toggle(R.string.settings_similar_words, R.string.settings_similar_words_hint, settings.findSimilarWords) { on ->
+            actions.update { it.copy(findSimilarWords = on) }
+        }
         action(R.string.settings_custom_css, actions.editCustomCss) {
             val lines = settings.customCss.lines().size
             if (settings.customCss.isBlank()) stringResource(R.string.settings_custom_css_none)

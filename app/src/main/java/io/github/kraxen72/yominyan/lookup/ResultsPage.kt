@@ -69,7 +69,7 @@ class ResultsPage(
     init {
         createWebView()
         mainScope.launch {
-            val pageSettings = settings.settings.filterNotNull().map { it.customCss to it.fontSize }
+            val pageSettings = settings.settings.filterNotNull().map { Triple(it.customCss, it.fontSize, it.findSimilarWords) }
             combine(dictionaries.dictionaries.filterNotNull(), pageSettings, ::Pair)
                 .distinctUntilChanged()
                 // the page reads the first values itself when it loads
@@ -185,6 +185,7 @@ class ResultsPage(
             put("theme", if (dark) "dark" else "light")
             put("backgroundColor", "#%06x".format(backgroundColor and 0xFFFFFF))
             put("fontSize", loadedSettings().fontSize)
+            put("findsSimilarWords", loadedSettings().findSimilarWords)
         }.toString()
 
         override fun customCss(): String = loadedSettings().customCss

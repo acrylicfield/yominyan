@@ -20,7 +20,11 @@ enum class ThemeMode { System, Light, Dark }
 /** How the popup over other apps looks. */
 enum class PopupMode { BottomSheet, FloatingCard }
 
-/** The user's settings. Dictionary order and state are in the dictionary list instead. */
+/**
+ * The user's settings. Dictionary order and state are in the dictionary list instead.
+ *
+ * @property findSimilarWords whether a lookup without an exact match shows words that look alike
+ */
 @Serializable
 data class Settings(
     val theme: ThemeMode = ThemeMode.System,
@@ -30,6 +34,7 @@ data class Settings(
     val historyEnabled: Boolean = true,
     val historyLimit: Int = Config.DEFAULT_HISTORY_LIMIT,
     val fontSize: Int = Config.DEFAULT_FONT_SIZE,
+    val findSimilarWords: Boolean = true,
 )
 
 /** Keeps [Settings] in a preferences file. */
@@ -53,6 +58,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, scope: Corout
             historyLimit = preferences[HISTORY_LIMIT] ?: defaults.historyLimit,
             // an imported settings file can hold any number
             fontSize = (preferences[FONT_SIZE] ?: defaults.fontSize).coerceIn(Config.FONT_SIZES),
+            findSimilarWords = preferences[FIND_SIMILAR_WORDS] ?: defaults.findSimilarWords,
         )
     }
 
@@ -64,6 +70,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, scope: Corout
         preferences[HISTORY_ENABLED] = settings.historyEnabled
         preferences[HISTORY_LIMIT] = settings.historyLimit
         preferences[FONT_SIZE] = settings.fontSize
+        preferences[FIND_SIMILAR_WORDS] = settings.findSimilarWords
     }
 
     private inline fun <reified T : Enum<T>> enumOf(name: String?, default: T): T = enumValues<T>().find { it.name == name } ?: default
@@ -76,5 +83,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, scope: Corout
         val HISTORY_ENABLED = booleanPreferencesKey("history_enabled")
         val HISTORY_LIMIT = intPreferencesKey("history_limit")
         val FONT_SIZE = intPreferencesKey("font_size")
+        val FIND_SIMILAR_WORDS = booleanPreferencesKey("find_similar_words")
     }
 }

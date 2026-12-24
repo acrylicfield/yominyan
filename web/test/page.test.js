@@ -271,6 +271,101 @@ describe('lookup from Japanese, Chinese and Korean', () => {
     });
 });
 
+describe('misread words', () => {
+    for (const [text, word, headword] of [
+        ['кннгами', 'книгами', 'книга'],
+        ['кнuга', 'книга', 'книга'],
+        ['ккнига', 'книга', 'книга'],
+        ['книгак', 'книга', 'книга'],
+        ['книа', 'книга', 'книга'],
+        ['мол0ко', 'молоко', 'молоко'],
+        ['мoлoкo', 'молоко', 'молоко'],
+        ['моло- ко', 'молоко', 'молоко'],
+        ['кннга упала', 'книга', 'книга'],
+    ]) {
+        it(`finds ${headword} when the text is ${text}`, async () => {
+            const page = openPage();
+
+            await page.lookup(text);
+
+            assert.deepEqual(page.headwords('dictionary-entries'), [headword]);
+            assert.equal(page.document.getElementById('similar-words').hidden, false);
+            assert.equal(page.texts('#similar-word-list a')[0], word);
+        });
+    }
+
+    it('ignores a hyphenation mark inside a word', async () => {
+        const page = openPage();
+
+        await page.lookup('моло\u00ADко');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['молоко']);
+        assert.equal(page.document.getElementById('similar-words').hidden, true);
+    });
+
+    it('finds Slovak words without their accents', async () => {
+        const page = openPage([{...SLOVAK_RUSSIAN, terms: [term('čítať', [senses('читать')])]}, RUSSIAN_SLOVAK]);
+
+        await page.lookup('citat');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['čítať']);
+    });
+
+    it('searches definitions for the similar word, and marks it there', async () => {
+        const page = openPage([WIKTIONARY_RU_EN]);
+
+        await page.lookup('b0ok');
+
+        assert.deepEqual(page.headwords('definition-matches'), ['книга']);
+        assert.deepEqual(page.texts('#definition-matches mark'), ['book']);
+        assert.deepEqual(page.texts('#similar-word-list a'), ['book']);
+    });
+
+    it('finds a Japanese word whose kana were read as Chinese characters', async () => {
+        const page = openPage([{...JAPANESE_ENGLISH, terms: [term('カメラ', ['camera']), term('力', ['power'])]}]);
+
+        await page.lookup('力メラ');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['カメラ', '力']);
+    });
+
+    it('leaves a text alone that matches exactly', async () => {
+        const page = openPage();
+
+        await page.lookup('книга');
+
+        assert.equal(page.document.getElementById('similar-words').hidden, true);
+        assert.equal(page.native.calls.includes('findKnownHeadwords'), false);
+    });
+
+    it('shows nothing for a word that resembles no other', async () => {
+        const page = openPage();
+
+        await page.lookup('щщщщщщ');
+
+        assert.equal(page.document.getElementById('no-results').hidden, false);
+        assert.equal(page.document.getElementById('similar-words').hidden, true);
+    });
+
+    it('finds only exact matches when the setting is off', async () => {
+        const page = openPage(ALL_DICTIONARIES, (native) => { native.settings.findsSimilarWords = false; });
+
+        await page.lookup('кннга');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), []);
+        assert.equal(page.document.getElementById('no-results').hidden, false);
+    });
+
+    it('looks up the similar word itself when it is tapped', async () => {
+        const page = openPage();
+        await page.lookup('кннга');
+
+        page.document.querySelector('#similar-word-list a').click();
+
+        assert.deepEqual(page.native.openedQueries, ['книга']);
+    });
+});
+
 describe('direction', () => {
     it('ignores the script of the text when a direction is chosen', async () => {
         const page = openPage();

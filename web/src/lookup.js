@@ -1,7 +1,9 @@
 import {LanguageTransformer} from 'yomitan/js/language/language-transformer.js';
 import {Translator} from 'yomitan/js/language/translator.js';
 import {createTermEntry, DictionaryDatabase, FixedTerms} from './dictionary-database.js';
+import {fold} from './highlight.js';
 import {detectLanguages, isSingleCharacter, LANGUAGES, REVERSE_DIRECTIONS} from './languages.js';
+import {guessWords} from './misreadings.js';
 
 /** Longer selections are cut; Yomitan scans from the start of the text anyway. */
 const MAX_TEXT_LENGTH = 100;
@@ -14,6 +16,15 @@ const MAX_LETTER_SCAN_LENGTH = 24;
 
 /** Most definition matches one lookup shows. */
 const MAX_DEFINITION_MATCHES = 50;
+
+/** Most similar words shown when nothing matches exactly. */
+const MAX_SIMILAR_WORDS = 4;
+
+/** How much more than the best similar word's cost another one may have. */
+const SIMILAR_COST_RANGE = 0.3;
+
+/** The highest cost of words that differ only in accents. */
+const MAX_ACCENT_COST = 0.45;
 
 /** Most base forms searched in definitions besides the text itself. */
 const MAX_BASE_FORMS = 12;
@@ -29,6 +40,7 @@ const MAX_BASE_FORMS = 12;
  * @property {Result[]} headwords entries whose headword matches the text
  * @property {Result[]} characters entries that describe single Chinese characters of the text
  * @property {Result[]} definitionMatches entries whose definitions contain the text
+ * @property {string[]} similarWords the words the results are for, when they are not for the text itself
  * @property {string[]} searchedForms the text and its base forms, as searched in definitions
  * @property {boolean} hasDictionaries false when no enabled dictionary covers the direction
  */
@@ -52,10 +64,11 @@ export class Lookup {
         this.refresh();
     }
 
-    /** Reads the enabled dictionaries again. Call it after dictionaries changed. */
+    /** Reads the enabled dictionaries and the settings again. Call it after they changed. */
     refresh() {
         this._translator.clearDatabaseCaches();
         this._dictionaries = this._bridge.getEnabledDictionaries().map((dictionary, index) => ({...dictionary, index}));
+        this._findsSimilarWords = this._bridge.getSettings().findsSimilarWords;
     }
 
     /**
@@ -74,14 +87,80 @@ export class Lookup {
 
         const headwords = await this._findHeadwords(query, languages);
         if (direction === 'auto' && searchesDefinitions) { headwords.push(...await this._findRomanized(query)); }
-        sortHeadwords(headwords);
+
+        let searchedForms = searchesDefinitions ? await this._getSearchedForms(query, languages) : [];
+        let definitionMatches = await this._findInDefinitions(searchedForms, definitionDictionaries, languages, headwords);
+
+        const similarWords = new Set();
+        if (this._findsSimilarWords) {
+            // an exact match in definitions leaves only lost accents as a reason to look further
+            const maxCost = definitionMatches.length > 0 ? MAX_ACCENT_COST : Infinity;
+            for (const {word, entries} of await this._findSimilarHeadwords(query, languages, headwords, maxCost)) {
+                headwords.push(...entries);
+                similarWords.add(word);
+            }
+            const word = definitionMatches.length > 0 ? null : this._findSimilarWordInDefinitions(query, languages, definitionDictionaries);
+            if (word !== null) {
+                searchedForms = await this._getSearchedForms(word, languages);
+                definitionMatches = await this._findInDefinitions(searchedForms, definitionDictionaries, languages, headwords);
+                similarWords.add(word);
+            }
+        }
+        const isMerged = similarWords.size > 0 || new Set(headwords.map(({language}) => language)).size > 1;
+        if (isMerged) { sortHeadwords(headwords); }
 
         const showsCharacters = headwords.length === 0 || isSingleCharacter(query);
         const characters = showsCharacters ? await this._findCharacters(query, languages) : [];
+        return {headwords, characters, definitionMatches, similarWords: [...similarWords], searchedForms, hasDictionaries};
+    }
 
-        const searchedForms = searchesDefinitions ? await this._getSearchedForms(query, languages) : [];
-        const definitionMatches = await this._findInDefinitions(searchedForms, definitionDictionaries, languages, headwords);
-        return {headwords, characters, definitionMatches, searchedForms, hasDictionaries};
+    /**
+     * Finds headwords that the first word of the text may have been before it was misread.
+     *
+     * @param {Result[]} exactResults what the text itself finds
+     * @param {number} maxCost see `guessWords`
+     * @returns {Promise<{word: string, entries: Result[]}[]>} best guess first
+     */
+    async _findSimilarHeadwords(query, languages, exactResults, maxCost) {
+        const results = [];
+        const shown = new Set();
+        for (const language of languages) {
+            const dictionaries = this._getDictionariesFrom(language).map(({title}) => title);
+            if (!language.misreadings || dictionaries.length === 0 || isMatched(query, language, exactResults)) { continue; }
+
+            const guesses = guessWords(query, language.misreadings);
+            const terms = [...guesses.keys()].filter((word) => guesses.get(word) <= maxCost);
+            const known = terms.length > 0 ? this._bridge.query('findKnownHeadwords', {terms, dictionaries}) : [];
+
+            for (const word of selectBest(known, guesses)) {
+                const entries = await this._findHeadwords(word, [language]);
+                const newEntries = entries.filter(({entry}) => entry.maxOriginalTextLength === word.length && !shown.has(getHeadwordKey(entry)));
+                if (newEntries.length === 0) { continue; }
+
+                for (const {entry} of newEntries) { shown.add(getHeadwordKey(entry)); }
+                results.push({word, entries: newEntries});
+            }
+        }
+        return results;
+    }
+
+    /**
+     * Finds the word in definitions that the first word of the text may have been.
+     *
+     * @returns {?string}
+     */
+    _findSimilarWordInDefinitions(query, languages, dictionaries) {
+        const misreadings = languages.find((language) => language.misreadings)?.misreadings;
+        if (dictionaries.length === 0 || !misreadings) { return null; }
+
+        // the search in definitions ignores accents
+        const guesses = new Map();
+        for (const [word, cost] of guessWords(query, misreadings)) {
+            const folded = fold(word);
+            if (!guesses.has(folded)) { guesses.set(folded, cost); }
+        }
+        const known = this._bridge.query('findKnownWords', {terms: [...guesses.keys()], dictionaries: dictionaries.map(({title}) => title)});
+        return selectBest(known, guesses)[0] ?? null;
     }
 
     /** Looks the text up in each language's own dictionaries. */
@@ -193,14 +272,38 @@ export class Lookup {
     }
 }
 
+/** Whether the results leave no doubt about the word: they cover its first word, or a whole text without spaces. */
+function isMatched(query, {scanning}, results) {
+    if (scanning === 'word') { return results.length > 0; }
+    const isSentence = query.length > MAX_LETTER_SCAN_LENGTH / 2;
+    return isSentence || results.some(({entry}) => entry.maxOriginalTextLength === query.length);
+}
+
 /**
- * Puts entries of several languages into one order: longer matches first, then by the priority of
+ * Picks the existing words that are nearly as good a guess as the best one.
+ *
+ * @param {{term: string, count: number}[]} known the guesses that exist, and how common they are
+ * @param {Map<string, number>} guesses each guess's cost
+ * @returns {string[]} best guess first
+ */
+function selectBest(known, guesses) {
+    const cost = ({term}) => guesses.get(term);
+    const sorted = known.sort((a, b) => cost(a) - cost(b) || b.count - a.count);
+    return sorted.filter((word) => cost(word) <= cost(sorted[0]) + SIMILAR_COST_RANGE).slice(0, MAX_SIMILAR_WORDS).map(({term}) => term);
+}
+
+/** Identifies an entry's headword, which several forms can lead to. */
+function getHeadwordKey({headwords: [{term, reading}]}) {
+    return `${term}\n${reading}`;
+}
+
+/**
+ * Puts entries of several lookups into one order: longer matches first, then by the priority of
  * their dictionaries. Entries where both are equal stay in the order Yomitan gave them.
  *
  * @param {Result[]} headwords
  */
 function sortHeadwords(headwords) {
-    if (new Set(headwords.map(({language}) => language)).size < 2) { return; }
     headwords.sort(({entry: a}, {entry: b}) => b.maxOriginalTextLength - a.maxOriginalTextLength || a.dictionaryIndex - b.dictionaryIndex);
 }
 
@@ -211,7 +314,8 @@ function sortHeadwords(headwords) {
  */
 function normalizeText(text) {
     // text from PDFs and macOS often has "й" as two characters; the app stores it as one
-    return text.normalize('NFC').replace(/^[^\p{Letter}\p{Number}]+/u, '').replace(/\s+/gu, ' ').trim().slice(0, MAX_TEXT_LENGTH);
+    // and a hyphenation mark is invisible
+    return text.normalize('NFC').replaceAll('\u00AD', '').replace(/^[^\p{Letter}\p{Number}]+/u, '').replace(/\s+/gu, ' ').trim().slice(0, MAX_TEXT_LENGTH);
 }
 
 /** Yomitan's default options, with the scanning it recommends for the language. */

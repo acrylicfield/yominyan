@@ -57,10 +57,18 @@ class SettingsScreensTest {
         tap("Dark")
         tap("Material You colors")
         tap("Floating card")
+        tap("Find misread words")
         tap("Remember looked-up words")
         composeRule.onNodeWithContentDescription("Font size").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
 
-        val expected = Settings(ThemeMode.Dark, dynamicColor = true, PopupMode.FloatingCard, historyEnabled = false, fontSize = 20)
+        val expected = Settings(
+            theme = ThemeMode.Dark,
+            dynamicColor = true,
+            popup = PopupMode.FloatingCard,
+            historyEnabled = false,
+            fontSize = 20,
+            findSimilarWords = false,
+        )
         assertEquals(expected, settings)
     }
 

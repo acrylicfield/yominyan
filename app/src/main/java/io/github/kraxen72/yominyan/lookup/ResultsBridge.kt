@@ -44,6 +44,12 @@ class ResultsBridge(private val queries: DictionaryQueries, private val page: Pa
     fun reverseSearch(request: String): String = queries.reverseSearch(request)
 
     @JavascriptInterface
+    fun findKnownHeadwords(request: String): String = queries.findKnownHeadwords(request)
+
+    @JavascriptInterface
+    fun findKnownWords(request: String): String = queries.findKnownWords(request)
+
+    @JavascriptInterface
     fun getDictionaryInfo(): String = queries.getDictionaryInfo()
 
     @JavascriptInterface

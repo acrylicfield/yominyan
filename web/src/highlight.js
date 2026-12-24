@@ -61,6 +61,7 @@ function splitWords(text) {
     return (text.match(WORD) ?? []).map(fold);
 }
 
-function fold(word) {
+/** Removes what the search in definitions ignores: diacritics and case. */
+export function fold(word) {
     return word.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase();
 }

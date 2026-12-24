@@ -34,21 +34,36 @@ body {
     display: none;
 }
 
-/* inflections ("genitive singular") as outlined pills that wrap, instead of one line each */
+/* inflections ("genitive singular") as grey chips that wrap, instead of one line each;
+   they look like the labels inside definitions ("pren.", "hovor.") */
 .inflection-rule-chains {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25em;
-    margin: 0.2em 0;
+    gap: 0.3em;
+    margin: 0.25em 0 0.35em;
 }
 .inflection-rule-chain {
-    font-size: 0.9em;
+    font-size: 0.85em;
     padding: 0.05em 0.45em;
-    border: 1px solid currentColor;
     border-radius: 0.3em;
+    color: var(--text-color-light2);
+    /* the fallback is for WebViews older than Chromium 111 */
+    background-color: rgba(128, 128, 128, 0.15);
+    background-color: color-mix(in srgb, var(--text-color) 8%, transparent);
 }
 .inflection-source-icon {
     display: none;
+}
+
+#similar-words {
+    margin: 0;
+    padding: 0.6em var(--entry-horizontal-padding) 0.2em;
+    color: var(--text-color-light3);
+}
+#similar-word-list a + a::before {
+    content: ', ';
+    display: inline-block;
+    white-space: pre;
 }
 
 .results-section-title {

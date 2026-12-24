@@ -48,6 +48,9 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
 
     class Tag(val name: String, val category: String, val order: Long, val notes: String, val score: Long)
 
+    /** A word that occurs in definitions, and in how many entries. */
+    class Word(val text: String, val entryCount: Long)
+
     /** An entry whose definitions contain a searched form. */
     class DefinitionMatch(val id: Long, val length: Long)
 
@@ -61,6 +64,18 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
         """,
         textsJson,
     ) { Match(it.getInt(0), it.readTerm(2), matchedReading = it.getInt(1) == 1) }
+
+    /** Returns those of [termsJson], a JSON array of strings, that are headwords. */
+    fun findKnownHeadwords(termsJson: String): List<String> = select(
+        "SELECT q.value FROM json_each(?) q WHERE EXISTS (SELECT 1 FROM terms t WHERE t.expression = q.value)",
+        termsJson,
+    ) { it.getText(0) }
+
+    /** Returns those of [wordsJson] that occur in definitions; they must be lowercase and without diacritics. */
+    fun findKnownWords(wordsJson: String): List<Word> = select(
+        "SELECT w.term, w.doc FROM json_each(?) q CROSS JOIN temp.glossary_words w ON w.term = q.value",
+        wordsJson,
+    ) { Word(it.getText(0), it.getLong(1)) }
 
     /** Finds the terms with exactly this expression and reading. */
     fun findTermsExact(expression: String, reading: String): List<Term> = select(
@@ -148,6 +163,8 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
 
         fun open(file: File): DictionaryFile {
             val connection = openDatabase(file)
+            // lists the words in the full-text index; SQLite keeps nothing of it in the file
+            connection.execSQL("CREATE VIRTUAL TABLE temp.glossary_words USING fts5vocab(main, glossary_fts, row)")
             connection.execSQL("PRAGMA query_only = 1")
             return DictionaryFile(connection)
         }

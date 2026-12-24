@@ -130,7 +130,7 @@ export const KOREAN_ENGLISH = {
 export class FakeNativeBridge {
     constructor(dictionaries) {
         this.dictionaries = dictionaries;
-        this.settings = {theme: 'light', backgroundColor: '#fafafa', fontSize: 16};
+        this.settings = {theme: 'light', backgroundColor: '#fafafa', fontSize: 16, findsSimilarWords: true};
         this.customCss = '';
         this.calls = [];
         this.openedQueries = [];
@@ -151,6 +151,10 @@ export class FakeNativeBridge {
             const tag = this._select([dictionary]).flatMap(({tags = []}) => tags).find(({name}) => name === query);
             return tag ? [{index, dictionary, ...tag}] : [];
         }));
+        this.findKnownHeadwords = this._respond('findKnownHeadwords', ({terms, dictionaries}) => count(terms, this._select(dictionaries)
+            .map((dictionary) => new Set(dictionary.terms.map(({expression}) => expression)))));
+        this.findKnownWords = this._respond('findKnownWords', ({terms, dictionaries}) => count(terms, this._select(dictionaries)
+            .flatMap((dictionary) => dictionary.terms.map(({definitions}) => new Set(getWords(definitions))))));
         this.reverseSearch = this._respond('reverseSearch', ({forms, dictionaries}) => this._select(dictionaries)
             .flatMap(({title, terms}) => terms.map((row) => ({...row, dictionary: title})))
             .filter(({definitions}) => forms.some((form) => JSON.stringify(definitions).includes(form)))
@@ -211,4 +215,14 @@ export class FakeNativeBridge {
 
 function toRow({expression, ...row}, index, matchSource) {
     return {...row, term: expression, index, matchSource};
+}
+
+/** Counts in how many of the sets each of the terms occurs. */
+function count(terms, sets) {
+    return terms.map((term) => ({term, count: sets.filter((set) => set.has(term)).length})).filter((known) => known.count > 0);
+}
+
+/** The words of definitions as the app's full-text index stores them. */
+function getWords(definitions) {
+    return JSON.stringify(definitions).normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase().match(/[\p{Letter}\p{Number}]+/gu);
 }

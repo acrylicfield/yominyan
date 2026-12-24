@@ -13,7 +13,7 @@ export class Bridge {
     /**
      * Runs one database query for many items at once.
      *
-     * @param {'findTermsBulk'|'findTermsExactBulk'|'findTermsBySequenceBulk'|'findTermMetaBulk'|'findKanjiBulk'|'findKanjiMetaBulk'|'findTagMetaBulk'|'reverseSearch'} method
+     * @param {'findTermsBulk'|'findTermsExactBulk'|'findTermsBySequenceBulk'|'findTermMetaBulk'|'findKanjiBulk'|'findKanjiMetaBulk'|'findTagMetaBulk'|'reverseSearch'|'findKnownHeadwords'|'findKnownWords'} method
      * @param {object} request
      * @returns {object[]}
      */
@@ -21,7 +21,7 @@ export class Bridge {
         return JSON.parse(this._native[method](JSON.stringify(request)));
     }
 
-    /** @returns {{theme: 'light'|'dark', backgroundColor: string, fontSize: number}} */
+    /** @returns {{theme: 'light'|'dark', backgroundColor: string, fontSize: number, findsSimilarWords: boolean}} */
     getSettings() {
         return JSON.parse(this._native.getSettings());
     }

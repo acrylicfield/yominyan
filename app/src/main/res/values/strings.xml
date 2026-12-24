@@ -101,6 +101,8 @@
     <string name="settings_results">Results</string>
     <string name="settings_font_size">Font size</string>
     <string name="settings_font_size_sample">кни́га: kniha, book</string>
+    <string name="settings_similar_words">Find misread words</string>
+    <string name="settings_similar_words_hint">Shows similar words when nothing matches exactly, for example after a text recognition error</string>
     <string name="settings_custom_css">Custom CSS</string>
     <string name="settings_custom_css_none">None</string>
     <plurals name="settings_custom_css_lines">

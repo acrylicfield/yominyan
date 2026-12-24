@@ -1,8 +1,8 @@
 import {englishTransforms} from 'yomitan/js/language/en/english-transforms.js';
+import {MISREADINGS} from './misreadings.js';
 
 const LATIN = /\p{Script=Latin}/u;
 const HAN = /\p{Script=Han}/u;
-const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
 /**
  * A language Yominyan looks words up in.
@@ -12,11 +12,12 @@ const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
  * @property {string} yomitanId the language whose text rules Yomitan applies
  * @property {string} direction the lookups it takes part in, as in Direction.kt
  * @property {RegExp} script matches a letter of the language
- * @property {RegExp} [foreignScript] a text with such a letter is in another language
  * @property {'word'|'letter'} scanning where Yomitan may cut the text to find shorter matches
  * @property {boolean} [isRomanized] whether text in Latin letters may also be a word of the language
  * @property {boolean} [hasCharacterEntries] whether dictionaries describe its single characters
  * @property {object} [transforms] finds base forms to search in definitions
+ * @property {import('./misreadings.js').Misreadings} [misreadings] how its words are misread; without
+ *   it, only exact matches are found
  * @property {string[]} [articles] words before a definition's actual word ("to read"), ignored when
  *   matching a whole definition
  */
@@ -27,9 +28,9 @@ const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
  * @type {Language[]}
  */
 export const LANGUAGES = [
-    {code: 'ru', yomitanId: 'ru', direction: 'fromRussian', script: /\p{Script=Cyrillic}/u, scanning: 'word'},
+    {code: 'ru', yomitanId: 'ru', direction: 'fromRussian', script: /\p{Script=Cyrillic}/u, scanning: 'word', misreadings: MISREADINGS.ru},
     // Yomitan has no Slovak; Czech has the rules Slovak needs
-    {code: 'sk', yomitanId: 'cs', direction: 'toRussian', script: LATIN, scanning: 'word'},
+    {code: 'sk', yomitanId: 'cs', direction: 'toRussian', script: LATIN, scanning: 'word', misreadings: MISREADINGS.sk},
     {
         code: 'en',
         yomitanId: 'en',
@@ -43,13 +44,14 @@ export const LANGUAGES = [
         code: 'ja',
         yomitanId: 'ja',
         direction: 'fromJapanese',
-        script: new RegExp(`${HAN.source}|${KANA.source}`, 'u'),
+        script: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/u,
         scanning: 'letter',
         isRomanized: true,
         hasCharacterEntries: true,
+        misreadings: MISREADINGS.ja,
     },
-    {code: 'zh', yomitanId: 'zh', direction: 'fromChinese', script: HAN, foreignScript: KANA, scanning: 'letter', hasCharacterEntries: true},
-    {code: 'yue', yomitanId: 'yue', direction: 'fromChinese', script: HAN, foreignScript: KANA, scanning: 'letter', hasCharacterEntries: true},
+    {code: 'zh', yomitanId: 'zh', direction: 'fromChinese', script: HAN, scanning: 'letter', hasCharacterEntries: true},
+    {code: 'yue', yomitanId: 'yue', direction: 'fromChinese', script: HAN, scanning: 'letter', hasCharacterEntries: true},
     {code: 'ko', yomitanId: 'ko', direction: 'fromKorean', script: /\p{Script=Hangul}/u, scanning: 'letter'},
 ];
 
@@ -57,16 +59,17 @@ export const LANGUAGES = [
 export const REVERSE_DIRECTIONS = new Set(['toRussian']);
 
 /**
- * Picks the languages the text may be in, from the script of its first letter. Chinese characters
- * can be Japanese, Chinese or Cantonese.
+ * Picks the languages whose script has the most letters of the text's first word. A misread word can
+ * mix scripts, and a Japanese one mixes kana with Chinese characters.
  *
  * @param {string} text
- * @returns {Language[]}
+ * @returns {Language[]} several when their script is the same
  */
 export function detectLanguages(text) {
-    const [letter] = text.match(/\p{Letter}/u) ?? [''];
-    const languages = LANGUAGES.filter(({script, foreignScript}) => script.test(letter) && !foreignScript?.test(text));
-    return languages.length > 0 ? languages : LANGUAGES.filter(({script}) => script === LATIN);
+    const letters = text.split(' ', 1)[0].match(/\p{Letter}/gu) ?? [];
+    const counts = LANGUAGES.map(({script}) => letters.filter((letter) => script.test(letter)).length);
+    const highest = Math.max(...counts);
+    return LANGUAGES.filter(({script}, i) => (highest === 0 ? script === LATIN : counts[i] === highest));
 }
 
 /** @param {string} text */

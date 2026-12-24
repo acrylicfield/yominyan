@@ -52,7 +52,7 @@ export class ResultsPage {
     }
 
     /** @param {import('./lookup.js').LookupResults} results */
-    async show({headwords, characters, definitionMatches, searchedForms, hasDictionaries}) {
+    async show({headwords, characters, definitionMatches, similarWords, searchedForms, hasDictionaries}) {
         const token = {};
         this._token = token;
         this._clear();
@@ -61,6 +61,8 @@ export class ResultsPage {
         getElement('no-results').hidden = !(isEmpty && hasDictionaries);
         getElement('no-dictionaries').hidden = hasDictionaries;
         getElement('found-in-definitions').hidden = definitionMatches.length === 0;
+
+        this._showSimilarWords(isEmpty ? [] : similarWords);
 
         const entries = [
             ...[...headwords, ...characters].map((result) => ({...result, container: getElement('dictionary-entries'), forms: null})),
@@ -77,6 +79,21 @@ export class ResultsPage {
             if (this._token !== token) { return; }
         }
         this._reportHeight();
+    }
+
+    /** Says that the results are for other words than the text, each a link to look it up itself. */
+    _showSimilarWords(words) {
+        getElement('similar-words').hidden = words.length === 0;
+        getElement('similar-word-list').replaceChildren(...words.map((word) => {
+            const link = document.createElement('a');
+            link.href = '#';
+            link.textContent = word;
+            link.addEventListener('click', (event) => {
+                event.preventDefault();
+                this._bridge.openQuery(word);
+            });
+            return link;
+        }));
     }
 
     _clear() {
