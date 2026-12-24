@@ -91,37 +91,43 @@ export class Lookup {
 
         const headwords = await this._findHeadwords(query, languages);
         if (direction === 'auto' && searchesDefinitions) { headwords.push(...await this._findRomanized(query)); }
+        const results = {headwords, ...await this._findInDefinitions(query, languages, definitionDictionaries, headwords)};
 
-        let searchedForms = searchesDefinitions ? await this._getSearchedForms(query, languages) : [];
-        let definitionMatches = await this._findInDefinitions(searchedForms, definitionDictionaries, languages, headwords);
-
-        const similarWords = new Set();
-        if (this._findsSimilarWords) {
-            const hasExactDefinitions = definitionMatches.length > 0;
-            const inDefinitions = hasExactDefinitions ? null : this._findSimilarWordInDefinitions(query, languages, definitionDictionaries);
-            // an exact match in definitions leaves only lost accents as a reason to look further
-            const maxCost = hasExactDefinitions ? MAX_ACCENT_COST : (inDefinitions?.cost ?? Infinity) + SIMILAR_COST_RANGE;
-
-            const similarHeadwords = await this._findSimilarHeadwords(query, languages, headwords, maxCost);
-            for (const {word, entries} of similarHeadwords) {
-                headwords.push(...entries);
-                similarWords.add(word);
-            }
-
-            const bestCost = similarHeadwords[0]?.cost ?? Infinity;
-            if (inDefinitions !== null && inDefinitions.cost <= bestCost + SIMILAR_COST_RANGE) {
-                searchedForms = await this._getSearchedForms(inDefinitions.word, languages);
-                definitionMatches = await this._findInDefinitions(searchedForms, definitionDictionaries, languages, headwords);
-                const isShown = [...similarWords].some((word) => fold(word) === inDefinitions.word);
-                if (!isShown) { similarWords.add(inDefinitions.word); }
-            }
-        }
-        const isMerged = similarWords.size > 0 || new Set(headwords.map(({language}) => language)).size > 1;
+        const similarWords = this._findsSimilarWords ? await this._addSimilarWords(query, languages, definitionDictionaries, results) : [];
+        const isMerged = similarWords.length > 0 || new Set(headwords.map(({language}) => language)).size > 1;
         if (isMerged) { sortHeadwords(headwords); }
 
         const showsCharacters = headwords.length === 0 || isSingleCharacter(query);
         const characters = showsCharacters ? await this._findCharacters(query, languages) : [];
-        return {headwords, characters, definitionMatches, similarWords: [...similarWords], searchedForms, hasDictionaries};
+        return {...results, characters, similarWords, hasDictionaries};
+    }
+
+    /**
+     * Adds the results of the words that the text may have been before it was misread.
+     *
+     * @param {Pick<LookupResults, 'headwords'|'definitionMatches'|'searchedForms'>} results what the text itself finds; changed in place
+     * @returns {Promise<string[]>} the words whose results were added
+     */
+    async _addSimilarWords(query, languages, definitionDictionaries, results) {
+        const hasExactDefinitions = results.definitionMatches.length > 0;
+        const inDefinitions = hasExactDefinitions ? null : this._findSimilarWordInDefinitions(query, languages, definitionDictionaries);
+        // an exact match in definitions leaves only lost accents as a reason to look further
+        const maxCost = hasExactDefinitions ? MAX_ACCENT_COST : (inDefinitions?.cost ?? Infinity) + SIMILAR_COST_RANGE;
+
+        const similarHeadwords = await this._findSimilarHeadwords(query, languages, results.headwords, maxCost);
+        const similarWords = new Set();
+        for (const {word, entries} of similarHeadwords) {
+            results.headwords.push(...entries);
+            similarWords.add(word);
+        }
+
+        const bestCost = similarHeadwords[0]?.cost ?? Infinity;
+        if (inDefinitions !== null && inDefinitions.cost <= bestCost + SIMILAR_COST_RANGE) {
+            Object.assign(results, await this._findInDefinitions(inDefinitions.word, languages, definitionDictionaries, results.headwords));
+            const isShown = [...similarWords].some((word) => fold(word) === inDefinitions.word);
+            if (!isShown) { similarWords.add(inDefinitions.word); }
+        }
+        return [...similarWords];
     }
 
     /**
@@ -140,8 +146,9 @@ export class Lookup {
 
             const guesses = guessWords(query, language.misreadings);
             const terms = [...guesses.keys()].filter((word) => guesses.get(word) <= maxCost);
-            const known = terms.length > 0 ? this._bridge.query('findKnownHeadwords', {terms, dictionaries, inReadings: language.hasKanaReadings ?? false}) : [];
+            if (terms.length === 0) { continue; }
 
+            const known = this._bridge.query('findKnownHeadwords', {terms, dictionaries, inReadings: language.hasKanaReadings ?? false});
             for (const word of selectBest(known, guesses)) {
                 const entries = await this._findHeadwords(word, [language]);
                 const newEntries = entries.filter(({entry}) => entry.maxOriginalTextLength === word.length && !shown.has(getHeadwordKey(entry)));
@@ -242,12 +249,18 @@ export class Lookup {
         return [...forms].slice(0, MAX_BASE_FORMS + 1);
     }
 
-    /** Searches inside definitions; the app returns matching entries, best match first. */
-    async _findInDefinitions(forms, dictionaries, languages, headwords) {
-        if (forms.length === 0 || dictionaries.length === 0) { return []; }
+    /**
+     * Searches inside definitions for the text and its base forms, leaving out the entries that
+     * `headwords` shows.
+     *
+     * @returns {Promise<Pick<LookupResults, 'searchedForms'|'definitionMatches'>>} best match first
+     */
+    async _findInDefinitions(text, languages, dictionaries, headwords) {
+        const searchedForms = dictionaries.length > 0 ? await this._getSearchedForms(text, languages) : [];
+        if (searchedForms.length === 0) { return {searchedForms, definitionMatches: []}; }
 
         const rows = this._bridge.query('reverseSearch', {
-            forms,
+            forms: searchedForms,
             articles: languages.flatMap(({articles = []}) => articles),
             dictionaries: dictionaries.map(({title}) => title),
             limit: MAX_DEFINITION_MATCHES,
@@ -255,7 +268,8 @@ export class Lookup {
 
         const shown = new Set(headwords.flatMap(({entry}) => entry.definitions.map(({id}) => id)));
         const newRows = rows.filter(({id}) => !shown.has(id));
-        return this._createRankedResults(newRows, forms[0]);
+        const definitionMatches = await this._createRankedResults(newRows, searchedForms[0]);
+        return {searchedForms, definitionMatches};
     }
 
     /**
@@ -300,7 +314,9 @@ function isMatched(query, {scanning}, results) {
 function selectBest(known, guesses) {
     const cost = ({term}) => guesses.get(term);
     const sorted = known.sort((a, b) => cost(a) - cost(b) || b.count - a.count);
-    return sorted.filter((word) => cost(word) <= cost(sorted[0]) + SIMILAR_COST_RANGE).slice(0, MAX_SIMILAR_WORDS).map(({term}) => term);
+
+    const nearlyBest = sorted.filter((word) => cost(word) <= cost(sorted[0]) + SIMILAR_COST_RANGE);
+    return nearlyBest.slice(0, MAX_SIMILAR_WORDS).map(({term}) => term);
 }
 
 /** Identifies an entry's headword, which several forms can lead to. */
@@ -324,9 +340,13 @@ function sortHeadwords(headwords) {
  * @param {string} text
  */
 function normalizeText(text) {
-    // text from PDFs and macOS often has "й" as two characters; the app stores it as one
-    // and a hyphenation mark is invisible
-    return text.normalize('NFC').replaceAll('\u00AD', '').replace(/^[^\p{Letter}\p{Number}]+/u, '').replace(/\s+/gu, ' ').trim().slice(0, MAX_TEXT_LENGTH);
+    // text from PDFs and macOS often has "й" as two characters, and the app stores it as one
+    const composed = text.normalize('NFC');
+    // soft hyphens are invisible and would split the word
+    const joined = composed.replaceAll('\u00AD', '');
+
+    const fromFirstWord = joined.replace(/^[^\p{Letter}\p{Number}]+/u, '');
+    return fromFirstWord.replace(/\s+/gu, ' ').trim().slice(0, MAX_TEXT_LENGTH);
 }
 
 /** Yomitan's default options, with the scanning it recommends for the language. */

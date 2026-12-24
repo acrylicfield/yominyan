@@ -34,7 +34,7 @@ body {
     display: none;
 }
 
-/* inflections ("genitive singular") as grey chips that wrap, instead of one line each;
+/* inflections ("genitive singular") as grey chips that wrap;
    they look like the labels inside definitions ("pren.", "hovor.") */
 .inflection-rule-chains {
     display: flex;

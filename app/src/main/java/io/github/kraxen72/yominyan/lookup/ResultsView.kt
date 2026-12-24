@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.kraxen72.yominyan.settings.Settings
@@ -69,9 +68,7 @@ fun ResultsView(
         page.lookup(request)
     }
 
-    Box(modifier.testTag(RESULTS_TAG)) {
+    Box(modifier) {
         if (!LocalInspectionMode.current) AndroidView({ container }, Modifier.fillMaxSize())
     }
 }
-
-const val RESULTS_TAG = "results"

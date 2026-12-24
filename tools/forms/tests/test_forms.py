@@ -37,7 +37,10 @@ def dictionary(tmp_path):
 
     def write(*headwords: str, form: str = "слон") -> Path:
         path = tmp_path / f"{headwords[0]}.zip"
-        rows = [[headword, "", "", "", 0, ["definition"], 0, ""] for headword in headwords]
+        rows = [
+            [headword, "", "", "", 0, ["definition"], 0, ""]
+            for headword in headwords
+        ]  # fmt: skip
         rows.append([form, "", "", "", 0, [["лемма", ["pl"]]], 0, ""])
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr("index.json", '{"title": "test", "format": 3, "revision": "1"}')
@@ -141,8 +144,11 @@ def test_lemma_filter_keeps_only_headwords_and_their_spelling(generate, dictiona
 
     forms = read_forms(generate(make_ru_forms, "ru.xml", *options))
 
+    lemmas = set()
+    for definitions in forms.values():
+        lemmas |= {lemma for lemma, _ in definitions}
     # "читать" is only a form-of entry in the dictionary, so its forms would lead nowhere
-    assert {lemma for definitions in forms.values() for lemma, _ in definitions} == {"Книга", "елка"}
+    assert lemmas == {"Книга", "елка"}
 
 
 def test_decomposed_twins_of_headwords_add_nothing(generate, dictionary):

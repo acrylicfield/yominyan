@@ -21,7 +21,7 @@ enum class ThemeMode { System, Light, Dark }
 enum class PopupMode { BottomSheet, FloatingCard }
 
 /**
- * The user's settings. Dictionary order and state are in the dictionary list instead.
+ * The user's settings. Dictionary order and state are in the dictionary list.
  *
  * @property findSimilarWords whether a lookup without an exact match shows words that look alike
  */

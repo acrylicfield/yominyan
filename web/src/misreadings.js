@@ -13,16 +13,16 @@ const MAX_GUESSES = 3000;
 const MIN_LENGTH_FOR_ANY_LETTER = 4;
 
 /** Plain letters and what they look like with an accent, which is easily lost or misplaced. */
-const LATIN_ACCENTS = pairs(COST.accent, 'aá aä cč dď eé ií lĺ lľ nň oó oô rŕ sš tť uú yý zž');
+const LATIN_ACCENTS = readChanges(COST.accent, 'aá aä cč dď eé ií lĺ lľ nň oó oô rŕ sš tť uú yý zž');
 
 /** Letters of two alphabets that look the same. */
 const HOMOGLYPHS = 'aа cс eе oо pр xх yу kк mм tт hн bв bь uи nп rг';
 
-const LATIN_LOOKALIKES = pairs(COST.lookalike, 'm-rn d-cl w-vv h-li u-ii o-0 l-1 i-1 l-i l-| i-| l-! s-5 b-8 b-6 g-9 z-2 c-e e-o u-v u-n n-h h-b f-t t-l i-j g-q');
+const LATIN_LOOKALIKES = readChanges(COST.lookalike, 'm-rn d-cl w-vv h-li u-ii o-0 l-1 i-1 l-i l-| i-| l-! s-5 b-8 b-6 g-9 z-2 c-e e-o u-v u-n n-h h-b f-t t-l i-j g-q');
 
-const CYRILLIC_LOOKALIKES = pairs(COST.lookalike, 'и-н и-п и-й н-п л-п к-н ш-щ ц-щ ь-ъ ь-ы ы-ьі ы-ьl о-0 о-с е-с е-ё з-3 з-э б-6 в-б ч-4 г-т ю-о х-ж д-л');
+const CYRILLIC_LOOKALIKES = readChanges(COST.lookalike, 'и-н и-п и-й н-п л-п к-н ш-щ ц-щ ь-ъ ь-ы ы-ьі ы-ьl о-0 о-с е-с е-ё з-3 з-э б-6 в-б ч-4 г-т ю-о х-ж д-л');
 
-const JAPANESE_LOOKALIKES = pairs(COST.lookalike, 'カ力 ロ口 エ工 タ夕 ト卜 ニ二 ハ八 へヘ ー一 ソン シツ ばぱ びぴ ぶぷ べぺ ぼぽ バパ ビピ ブプ ベペ ボポ っつ ゃや ゅゆ ょよ ッツ ャヤ ュユ ョヨ');
+const JAPANESE_LOOKALIKES = readChanges(COST.lookalike, 'カ力 ロ口 エ工 タ夕 ト卜 ニ二 ハ八 へヘ ー一 ソン シツ ばぱ びぴ ぶぷ べぺ ぼぽ バパ ビピ ブプ ベペ ボポ っつ ゃや ゅゆ ょよ ッツ ャヤ ュユ ョヨ');
 
 /**
  * How a language's words are misread.
@@ -40,12 +40,12 @@ const JAPANESE_LOOKALIKES = pairs(COST.lookalike, 'カ力 ロ口 エ工 タ夕 �
 export const MISREADINGS = {
     ru: {
         alphabet: 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя',
-        accents: pairs(COST.homoglyph, HOMOGLYPHS).filter(({to}) => /\p{Script=Cyrillic}/u.test(to)),
+        accents: readChanges(COST.homoglyph, HOMOGLYPHS).filter(({to}) => /\p{Script=Cyrillic}/u.test(to)),
         lookalikes: CYRILLIC_LOOKALIKES,
     },
     sk: {
         alphabet: 'aáäbcčdďeéfghiíjklĺľmnňoóôpqrŕsštťuúvwxyýzž',
-        accents: [...LATIN_ACCENTS, ...pairs(COST.homoglyph, HOMOGLYPHS).filter(({to}) => /\p{Script=Latin}/u.test(to))],
+        accents: [...LATIN_ACCENTS, ...readChanges(COST.homoglyph, HOMOGLYPHS).filter(({to}) => /\p{Script=Latin}/u.test(to))],
         lookalikes: LATIN_LOOKALIKES,
     },
     ja: {alphabet: '', accents: [], lookalikes: JAPANESE_LOOKALIKES},
@@ -143,9 +143,9 @@ function* changeOneLetter(word, alphabet) {
  * @param {string} list
  * @returns {Change[]}
  */
-function pairs(cost, list) {
+function readChanges(cost, list) {
     return list.split(' ').flatMap((pair) => {
-        const [a, b] = pair.includes('-') ? pair.split('-') : [...pair];
-        return [{from: a, to: b, cost}, {from: b, to: a, cost}];
+        const [first, second] = pair.includes('-') ? pair.split('-') : [...pair];
+        return [{from: first, to: second, cost}, {from: second, to: first, cost}];
     });
 }

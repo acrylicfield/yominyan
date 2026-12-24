@@ -5,9 +5,9 @@ import {cp, mkdir, rm} from 'node:fs/promises';
 import {basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const root = (path) => fileURLToPath(new URL(path, import.meta.url));
-const yomitan = root('../third_party/yomitan/ext');
-const output = root('../app/src/main/assets/web');
+const resolvePath = (path) => fileURLToPath(new URL(path, import.meta.url));
+const yomitan = resolvePath('../third_party/yomitan/ext');
+const output = resolvePath('../app/src/main/assets/web');
 
 /** Resolves Yomitan's absolute URLs, and replaces the modules that need the extension or its build. */
 const yomitanPaths = {
@@ -18,13 +18,13 @@ const yomitanPaths = {
         onResolve({filter: /^\/data\/fonts\//}, ({path}) => ({path, external: true}));
         // Yomitan's build creates ext/lib from dev/lib
         onResolve({filter: /\/lib\/(hangul-js|kanji-processor)\.js$/}, ({path}) => ({path: `${yomitan}/../dev/lib/${basename(path)}`}));
-        onResolve({filter: /\/fetch-utilities\.js$/}, () => ({path: root('src/shims/fetch-utilities.js')}));
+        onResolve({filter: /\/fetch-utilities\.js$/}, () => ({path: resolvePath('src/shims/fetch-utilities.js')}));
     },
 };
 
 /** @type {import('esbuild').BuildOptions} */
 export const options = {
-    entryPoints: {bundle: root('src/main.js'), style: root('src/style.css')},
+    entryPoints: {bundle: resolvePath('src/main.js'), style: resolvePath('src/style.css')},
     bundle: true,
     format: 'iife',
     minify: true,
@@ -32,7 +32,7 @@ export const options = {
     target: 'chrome100',
     alias: {'yomitan': yomitan},
     // the libraries that files in dev/lib import
-    nodePaths: [root('node_modules')],
+    nodePaths: [resolvePath('node_modules')],
     loader: {'.html': 'text', '.svg': 'dataurl'},
     plugins: [yomitanPaths],
     legalComments: 'none',
@@ -43,7 +43,7 @@ export const options = {
 async function run() {
     await rm(output, {recursive: true, force: true});
     await mkdir(output, {recursive: true});
-    await cp(root('index.html'), `${output}/index.html`);
+    await cp(resolvePath('index.html'), `${output}/index.html`);
 
     if (process.argv.includes('--watch')) {
         await (await context(options)).watch();

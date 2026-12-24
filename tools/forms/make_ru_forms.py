@@ -45,8 +45,8 @@ LABELS = {
     "COMP": ("degree", "comp"), "Supr": ("degree", "superl"), "ADJS": ("degree", "short"),
 }  # fmt: skip
 
-# Categories of a headword that every form shares, so naming them says nothing about the form.
-# A noun's gender is an example; that a word is a comparative is not.
+# Categories that a form does not take over from its headword. A noun's gender is an example:
+# every form shares it, so naming it says nothing about the form.
 FORM_ONLY_CATEGORIES = frozenset({"gender", "number"})
 
 # names, which OpenCorpora writes in lower case
