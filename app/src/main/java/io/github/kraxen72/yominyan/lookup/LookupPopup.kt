@@ -22,8 +22,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +45,8 @@ import io.github.kraxen72.yominyan.Config
 import io.github.kraxen72.yominyan.R
 import io.github.kraxen72.yominyan.settings.PopupMode
 import io.github.kraxen72.yominyan.settings.Settings
-import io.github.kraxen72.yominyan.ui.CatEarsShape
+import io.github.kraxen72.yominyan.ui.CAT_EARS_HEIGHT
+import io.github.kraxen72.yominyan.ui.catEars
 
 /**
  * The popup for a selection, as a bottom sheet or a floating card.
@@ -76,16 +78,24 @@ fun LookupPopup(
 @Composable
 private fun SheetPopup(onClosed: () -> Unit, content: @Composable (background: Color) -> Unit) {
     val background = BottomSheetDefaults.ContainerColor
+    val state = rememberBottomSheetState(SheetValue.Hidden)
     ModalBottomSheet(
         onDismissRequest = onClosed,
-        sheetState = rememberBottomSheetState(SheetValue.Hidden),
-        shape = CatEarsShape(topCorner = 28.dp, bottomCorner = 0.dp),
+        modifier = Modifier.catEars(background, top = { state.offsetOrNull() ?: size.height }),
+        sheetState = state,
         containerColor = background,
-        dragHandle = { BottomSheetDefaults.DragHandle(Modifier.padding(top = CatEarsShape.EAR_HEIGHT)) },
     ) {
         // as tall as the screen, so the sheet has a half and a full height to stop at
         Box(Modifier.fillMaxSize()) { content(background) }
     }
+}
+
+/** The distance from the top of the screen to the sheet; null before the first layout. */
+@OptIn(ExperimentalMaterial3Api::class)
+private fun SheetState.offsetOrNull(): Float? = try {
+    requireOffset()
+} catch (_: IllegalStateException) {
+    null
 }
 
 /** A card over the top half of the screen; a tap beside it closes it. */
@@ -114,17 +124,18 @@ private fun CardPopup(onClosed: () -> Unit, content: @Composable (background: Co
         exit = fadeOut() + slideOutVertically { -it / 8 },
         modifier = Modifier.fillMaxSize(),
     ) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(top = CAT_EARS_HEIGHT), contentAlignment = Alignment.TopCenter) {
             Surface(
-                shape = CatEarsShape(topCorner = 28.dp, bottomCorner = 28.dp),
+                shape = MaterialTheme.shapes.extraLarge,
                 color = background,
                 shadowElevation = 6.dp,
                 modifier = Modifier
                     .fillMaxWidth(Config.CARD_WIDTH_FRACTION)
                     .fillMaxHeight(Config.CARD_HEIGHT_FRACTION)
+                    .catEars(background)
                     .testTag(CARD_TAG),
             ) {
-                Box(Modifier.padding(top = CatEarsShape.EAR_HEIGHT + 12.dp)) { content(background) }
+                Box(Modifier.padding(top = 12.dp)) { content(background) }
             }
         }
     }

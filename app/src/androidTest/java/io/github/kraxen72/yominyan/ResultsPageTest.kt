@@ -73,11 +73,7 @@ class ResultsPageTest {
 
     @After
     fun deleteFiles() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val webView = container.getChildAt(0) as WebView
-            page.detach(container)
-            webView.destroy()
-        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { page.detach(container) }
         scope.cancel()
         folder.deleteRecursively()
     }

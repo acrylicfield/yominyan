@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.MutableContextWrapper
 import android.graphics.Color
+import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.RenderProcessGoneDetail
@@ -30,8 +31,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * The one WebView that shows results. It loads its page once, early in the life of the app, and
- * then moves between the popup and the app, because loading takes longer than a lookup.
+ * The one WebView that shows results. It loads its page before a screen needs it, because loading
+ * takes longer than a lookup, and moves between the popup and the app while both are open.
  *
  * Use it on the main thread.
  *
@@ -82,19 +83,26 @@ class ResultsPage(
     fun attach(container: ViewGroup, host: Host) {
         this.host = host
         if (this.container === container) return
+
+        val previous = this.container
         this.container = container
         request = null
-        webView?.let(::moveIntoContainer)
+        // Android may close a popup's window long before the popup calls detach
+        val isLeftover = previous != null && previous.windowVisibility != View.VISIBLE
+        if (isLeftover) replaceWebView() else webView?.let(::moveIntoContainer)
     }
 
-    /** Takes the page out of [container], unless it has already moved elsewhere. */
+    /**
+     * Ends the page's use in [container], unless it has already moved elsewhere, and loads a new page
+     * for the next screen. A WebView that outlives the app's last window can crash the graphics
+     * driver when it is shown again; Android's emulator does so in every other bottom sheet.
+     */
     fun detach(container: ViewGroup) {
         if (this.container !== container) return
-        container.removeAllViews()
-        (webView?.context as? MutableContextWrapper)?.baseContext = application
         this.container = null
         host = null
         request = null
+        replaceWebView()
     }
 
     /** Shows the results for [request], unless the page shows them already. */
@@ -147,6 +155,14 @@ class ResultsPage(
         pageLoaded = false
         view.loadUrl(PAGE_URL)
         if (container != null) moveIntoContainer(view)
+    }
+
+    private fun replaceWebView() {
+        webView?.let { old ->
+            (old.parent as? ViewGroup)?.removeView(old)
+            old.destroy()
+        }
+        createWebView()
     }
 
     private fun moveIntoContainer(view: ResultsWebView) {
@@ -209,9 +225,7 @@ class ResultsPage(
 
         /** Android ends the page's process when memory is short; loads the page again. */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            (view.parent as? ViewGroup)?.removeView(view)
-            view.destroy()
-            createWebView()
+            replaceWebView()
             return true
         }
     }
