@@ -19,6 +19,12 @@ Russian words are looked up as headwords.
 Slovak and English words are looked up as headwords and also inside the definitions of Russian dictionaries. Those matches appear under **Found in definitions**.
 The chip next to the search field switches the direction by hand.
 
+To show the popup at the top of the screen, choose **Settings › Popup › Floating card**.
+
+### Yominyan is missing from the selection menu
+
+Samsung phones with One UI only list the apps you allow there. Select some text, open **⋮** in the menu, tap **Manage apps** and turn Yominyan on. It is near the end of the list, which Android sorts by package name.
+
 ## Forms dictionaries
 
 Yomitan has no rules for Russian or Slovak inflection. A forms dictionary fills that gap: it leads each inflected form, such as `книгами`, to its headword, `книга`.
