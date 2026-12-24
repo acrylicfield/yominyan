@@ -106,6 +106,7 @@ resume() {
 	version="$(current_version)"
 	notes="build/release-notes-$version.md"
 	git rev-parse -q --verify "refs/tags/v$version" >/dev/null || die "there is no tag v$version to resume"
+	[[ "$(git rev-parse HEAD)" == "$(git rev-parse "v$version^{commit}")" ]] || die "check out v$version first; a different commit is checked out"
 	[[ -f "$APK" && -f "$notes" ]] || die "$APK or $notes is missing"
 	upload "$version" "$notes"
 }
@@ -127,9 +128,12 @@ publish() {
 	fi
 
 	./gradlew testDebugUnitTest lintDebug
+	# a failed build must not leave the new version behind, or the next run refuses to start
+	trap 'git checkout --quiet -- "$VERSION_FILE"' EXIT
 	sed -i "s/^version=.*/version=$version/" "$VERSION_FILE"
 	build
 	git diff --quiet -- "$VERSION_FILE" || git commit -m "Release $version" -- "$VERSION_FILE"
+	trap - EXIT
 	git tag -a "$tag" -m "Yominyan $version"
 
 	if ! $yes; then
