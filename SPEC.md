@@ -163,7 +163,7 @@ For the input text (trimmed, max ~100 chars):
 - Render matched entries with the same `DisplayGenerator` as forward results, in a separate section titled **Found in definitions**, below any headword results. Highlight the matched token inside the rendered definitions (wrap it in `<mark>` after render, styled subtly).
 
 ### 4.4 Empty results
-Show a short "No results" message (a small cat line is fine, e.g. "Nyothing found") and the editable query.
+Show a short "No results" message and the editable query.
 
 ---
 
