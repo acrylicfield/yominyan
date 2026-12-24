@@ -68,6 +68,7 @@ git clone --recurse-submodules https://github.com/acrylicfield/yominyan
 On WSL, the commands that use a device call the `adb.exe` on Windows, which sees the devices on USB.
 
 `pnpm screenshots` installs a separate copy of the app with demo dictionaries and removes it at the end.
+Android lets one program at a time control the screen, so run `droidctl stop` first if you use droidctl.
 To show another screen, change `ReadmeScreenshots.kt` and the list in `scripts/screenshots.sh`.
 
 ### Releases
