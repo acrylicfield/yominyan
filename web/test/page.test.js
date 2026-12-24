@@ -452,6 +452,17 @@ describe('page', () => {
         assert.deepEqual(page.native.openedQueries, ['книга']);
     });
 
+    it('keeps only web addresses as links to outside', async () => {
+        const createLink = (href) => ({type: 'structured-content', content: {tag: 'a', href, content: href}});
+        const hrefs = ['https://example.org/kniha', 'javascript:alert(1)', ' java\nscript:alert(1)', 'intent://scan/#Intent;end'];
+        const page = openPage([{...RUSSIAN_SLOVAK, terms: [term('книжка', hrefs.map(createLink))]}]);
+
+        await page.lookup('книжка');
+
+        const links = [...page.document.querySelectorAll('.gloss-link')];
+        assert.deepEqual(links.map((link) => link.getAttribute('href')), ['https://example.org/kniha', null, null, null]);
+    });
+
     it('shows a placeholder when an entry contains an image', async () => {
         const page = openPage([{...RUSSIAN_SLOVAK, terms: [term('кот', [{type: 'image', path: 'cat.png', width: 10, height: 10}, 'kocúr'])]}]);
 

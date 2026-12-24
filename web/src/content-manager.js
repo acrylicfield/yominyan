@@ -16,8 +16,13 @@ export class ContentManager {
      * @param {boolean} internal whether the link leads to another lookup
      */
     prepareLink(element, href, internal) {
+        if (!internal) {
+            // a dictionary's "javascript:" link would run with the page's access to the app
+            if (/^https?:/i.test(href)) { element.href = href; }
+            return;
+        }
+
         element.href = href;
-        if (!internal) { return; }
 
         element.addEventListener('click', (event) => {
             event.preventDefault();
