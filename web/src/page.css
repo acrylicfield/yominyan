@@ -40,7 +40,7 @@ body {
     display: flex;
     flex-wrap: wrap;
     gap: 0.3em;
-    margin: 0.25em 0 0.35em;
+    margin: 0.25em 0 0.6em;
 }
 .inflection-rule-chain {
     font-size: 0.85em;
@@ -53,6 +53,11 @@ body {
 }
 .inflection-source-icon {
     display: none;
+}
+
+/* a headword stays on one line; fitHeadwords shrinks one that is wider than the screen */
+.headword-term {
+    white-space: nowrap;
 }
 
 #similar-words {

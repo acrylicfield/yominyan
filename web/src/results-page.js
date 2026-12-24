@@ -2,6 +2,7 @@ import {addScopeToCss, addScopeToCssLegacy} from 'yomitan/js/core/utilities.js';
 import {DisplayGenerator} from 'yomitan/js/display/display-generator.js';
 import {DisplayNotification} from 'yomitan/js/display/display-notification.js';
 import {ContentManager} from './content-manager.js';
+import {fitHeadwords} from './entry-layout.js';
 import {highlight} from './highlight.js';
 
 /** Before Chromium 120, CSS nesting skips rules whose selector starts with an element name. */
@@ -21,6 +22,10 @@ export class ResultsPage {
         getElement('open-dictionaries').addEventListener('click', (event) => {
             event.preventDefault();
             bridge.openDictionaries();
+        });
+        // results looked up before the page is on the screen are laid out once it has a size
+        window.addEventListener('resize', () => {
+            for (const entry of document.querySelectorAll('.entry')) { fitHeadwords(entry); }
         });
     }
 
@@ -72,6 +77,7 @@ export class ResultsPage {
             const node = this._createEntry(entry, language);
             if (forms !== null) { highlightDefinitions(node, forms); }
             container.append(node);
+            fitHeadwords(node);
 
             // the first entries fill the screen; the rest may take a moment without blocking it
             if (i === 0) { this._reportHeight(); }
