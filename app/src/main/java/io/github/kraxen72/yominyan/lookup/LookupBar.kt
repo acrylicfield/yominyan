@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kraxen72.yominyan.R
 
@@ -39,6 +40,7 @@ import io.github.kraxen72.yominyan.R
  * @param directions the directions the chip steps through; without a choice there is no chip
  * @param onSearch runs when the user presses Search on the keyboard
  * @param trailing buttons after the chip
+ * @param fieldHeight the least height of the search field
  */
 @Composable
 fun LookupBar(
@@ -50,6 +52,7 @@ fun LookupBar(
     onDirectionChange: (Direction) -> Unit,
     modifier: Modifier = Modifier,
     fieldColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    fieldHeight: Dp = 48.dp,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -57,7 +60,7 @@ fun LookupBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SearchField(text, onTextChange, onSearch, fieldColor, Modifier.weight(1f))
+        SearchField(text, onTextChange, onSearch, fieldColor, fieldHeight, Modifier.weight(1f))
         if (directions.size > 1) DirectionChip(directions, direction, onDirectionChange)
         trailing()
     }
@@ -69,6 +72,7 @@ private fun SearchField(
     onTextChange: (TextFieldValue) -> Unit,
     onSearch: () -> Unit,
     color: Color,
+    height: Dp,
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -76,7 +80,7 @@ private fun SearchField(
     val hint = stringResource(R.string.search_hint)
 
     Surface(shape = CircleShape, color = color, modifier = modifier) {
-        Row(Modifier.heightIn(min = 48.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = height).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
                 value = text,
                 onValueChange = onTextChange,
@@ -90,7 +94,7 @@ private fun SearchField(
                         onSearch()
                     },
                 ),
-                modifier = Modifier.weight(1f).padding(vertical = 12.dp).semantics { contentDescription = hint },
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp).semantics { contentDescription = hint },
                 decorationBox = { field ->
                     Box {
                         if (text.text.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)

@@ -16,10 +16,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -27,6 +30,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,10 +89,18 @@ private fun SheetPopup(onClosed: () -> Unit, content: @Composable (background: C
         modifier = Modifier.catEars(background, top = { state.offsetOrNull() ?: size.height }),
         sheetState = state,
         containerColor = background,
+        dragHandle = { CompactDragHandle() },
     ) {
         // as tall as the screen, so the sheet has a half and a full height to stop at
         Box(Modifier.fillMaxSize()) { content(background) }
     }
+}
+
+/** Material's drag handle with less space around it, to leave more room for the results. */
+@Composable
+private fun CompactDragHandle() {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(Modifier.padding(vertical = 10.dp).size(width = 32.dp, height = 4.dp).background(color, CircleShape))
 }
 
 /** The distance from the top of the screen to the sheet; null before the first layout. */
@@ -136,7 +148,7 @@ private fun CardPopup(onClosed: () -> Unit, content: @Composable (background: Co
                     .catEars(background)
                     .testTag(CARD_TAG),
             ) {
-                Box(Modifier.padding(top = 12.dp)) { content(background) }
+                Box(Modifier.padding(top = 8.dp)) { content(background) }
             }
         }
     }
@@ -166,17 +178,21 @@ private fun PopupContent(
     }
 
     Column(Modifier.fillMaxSize()) {
-        LookupBar(
-            text = text,
-            onTextChange = { text = it },
-            onSearch = { search(text.text.trim()) },
-            directions = directions,
-            direction = direction,
-            onDirectionChange = { direction = it },
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp, bottom = 4.dp),
-        ) {
-            IconButton(onClick = { onOpenInApp(text.text.trim()) }) {
-                Icon(painterResource(R.drawable.ic_open_external), contentDescription = stringResource(R.string.search_open_in_app))
+        // smaller than in the app, to leave more room for the results
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides COMPACT_BAR_HEIGHT) {
+            LookupBar(
+                text = text,
+                onTextChange = { text = it },
+                onSearch = { search(text.text.trim()) },
+                directions = directions,
+                direction = direction,
+                onDirectionChange = { direction = it },
+                modifier = Modifier.padding(start = 12.dp, end = 4.dp, bottom = 4.dp),
+                fieldHeight = COMPACT_BAR_HEIGHT,
+            ) {
+                IconButton(onClick = { onOpenInApp(text.text.trim()) }) {
+                    Icon(painterResource(R.drawable.ic_open_external), contentDescription = stringResource(R.string.search_open_in_app))
+                }
             }
         }
         ResultsView(
@@ -189,6 +205,8 @@ private fun PopupContent(
         )
     }
 }
+
+private val COMPACT_BAR_HEIGHT = 40.dp
 
 /** how much the app behind the card darkens, as behind Material's bottom sheets */
 private const val SCRIM_ALPHA = 0.32f
