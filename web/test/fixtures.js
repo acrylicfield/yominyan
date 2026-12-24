@@ -81,7 +81,7 @@ export const SK_FORMS = {
 export class FakeNativeBridge {
     constructor(dictionaries) {
         this.dictionaries = dictionaries;
-        this.settings = {theme: 'light', backgroundColor: '#fafafa'};
+        this.settings = {theme: 'light', backgroundColor: '#fafafa', fontSize: 16};
         this.customCss = '';
         this.calls = [];
         this.openedQueries = [];

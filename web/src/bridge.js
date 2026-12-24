@@ -21,7 +21,7 @@ export class Bridge {
         return JSON.parse(this._native[method](JSON.stringify(request)));
     }
 
-    /** @returns {{theme: 'light'|'dark', backgroundColor: string}} */
+    /** @returns {{theme: 'light'|'dark', backgroundColor: string, fontSize: number}} */
     getSettings() {
         return JSON.parse(this._native.getSettings());
     }

@@ -3,6 +3,7 @@ package io.github.kraxen72.yominyan.settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -21,27 +23,36 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.kraxen72.yominyan.BuildConfig
+import io.github.kraxen72.yominyan.Config
 import io.github.kraxen72.yominyan.R
 import io.github.kraxen72.yominyan.search.ClearHistoryDialog
 import io.github.kraxen72.yominyan.ui.Segment
 import io.github.kraxen72.yominyan.ui.SegmentedGroup
 import io.github.kraxen72.yominyan.ui.SegmentsScope
 import io.github.kraxen72.yominyan.ui.segmentColors
+import kotlin.math.roundToInt
 
 /** What the settings screen can do besides changing [Settings]. */
 data class SettingsActions(
@@ -134,12 +145,37 @@ private fun PopupGroup(settings: Settings, actions: SettingsActions) {
 @Composable
 private fun ResultsGroup(settings: Settings, actions: SettingsActions) {
     SegmentedGroup(title = stringResource(R.string.settings_results)) {
+        segment { shapes ->
+            Segment(shapes) { FontSizeChoice(settings.fontSize) { size -> actions.update { it.copy(fontSize = size) } } }
+        }
         action(R.string.settings_custom_css, actions.editCustomCss) {
             val lines = settings.customCss.lines().size
             if (settings.customCss.isBlank()) stringResource(R.string.settings_custom_css_none)
             else pluralStringResource(R.plurals.settings_custom_css_lines, lines, lines)
         }
     }
+}
+
+/** A slider with a sample text in the chosen size, which is saved when the finger lifts. */
+@Composable
+private fun FontSizeChoice(size: Int, onChange: (Int) -> Unit) {
+    val label = stringResource(R.string.settings_font_size)
+    val sizes = Config.FONT_SIZES
+    var chosen by remember(size) { mutableIntStateOf(size) }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Text(chosen.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Slider(
+        value = chosen.toFloat(),
+        onValueChange = { chosen = it.roundToInt() },
+        onValueChangeFinished = { onChange(chosen) },
+        valueRange = sizes.first.toFloat()..sizes.last.toFloat(),
+        steps = sizes.last - sizes.first - 1,
+        modifier = Modifier.semantics { contentDescription = label },
+    )
+    Text(stringResource(R.string.settings_font_size_sample), fontSize = chosen.sp)
 }
 
 @Composable

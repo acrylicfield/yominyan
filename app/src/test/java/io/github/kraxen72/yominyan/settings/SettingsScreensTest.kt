@@ -4,6 +4,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.kraxen72.yominyan.ui.theme.YominyanTheme
@@ -56,8 +58,10 @@ class SettingsScreensTest {
         tap("Material You colors")
         tap("Floating card")
         tap("Remember looked-up words")
+        composeRule.onNodeWithContentDescription("Font size").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
 
-        assertEquals(Settings(ThemeMode.Dark, dynamicColor = true, PopupMode.FloatingCard, "", historyEnabled = false), settings)
+        val expected = Settings(ThemeMode.Dark, dynamicColor = true, PopupMode.FloatingCard, historyEnabled = false, fontSize = 20)
+        assertEquals(expected, settings)
     }
 
     @Test

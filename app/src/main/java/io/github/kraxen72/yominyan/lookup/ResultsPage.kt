@@ -17,6 +17,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import io.github.kraxen72.yominyan.dictionary.DictionaryRepository
 import io.github.kraxen72.yominyan.dictionary.appendJsonString
+import io.github.kraxen72.yominyan.settings.Settings
 import io.github.kraxen72.yominyan.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
@@ -68,7 +69,8 @@ class ResultsPage(
     init {
         createWebView()
         mainScope.launch {
-            combine(dictionaries.dictionaries.filterNotNull(), settings.settings.filterNotNull().map { it.customCss }, ::Pair)
+            val pageSettings = settings.settings.filterNotNull().map { it.customCss to it.fontSize }
+            combine(dictionaries.dictionaries.filterNotNull(), pageSettings, ::Pair)
                 .distinctUntilChanged()
                 // the page reads the first values itself when it loads
                 .drop(1)
@@ -182,10 +184,13 @@ class ResultsPage(
             val (dark, backgroundColor) = appearance
             put("theme", if (dark) "dark" else "light")
             put("backgroundColor", "#%06x".format(backgroundColor and 0xFFFFFF))
+            put("fontSize", loadedSettings().fontSize)
         }.toString()
 
+        override fun customCss(): String = loadedSettings().customCss
+
         // waits when the page loads before the settings do
-        override fun customCss(): String = runBlocking { settings.settings.filterNotNull().first() }.customCss
+        private fun loadedSettings(): Settings = runBlocking { settings.settings.filterNotNull().first() }
 
         override fun onResultsHeight(height: Int) {
             mainScope.launch {

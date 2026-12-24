@@ -29,6 +29,7 @@ data class Settings(
     val customCss: String = "",
     val historyEnabled: Boolean = true,
     val historyLimit: Int = Config.DEFAULT_HISTORY_LIMIT,
+    val fontSize: Int = Config.DEFAULT_FONT_SIZE,
 )
 
 /** Keeps [Settings] in a preferences file. */
@@ -50,6 +51,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, scope: Corout
             customCss = preferences[CUSTOM_CSS] ?: defaults.customCss,
             historyEnabled = preferences[HISTORY_ENABLED] ?: defaults.historyEnabled,
             historyLimit = preferences[HISTORY_LIMIT] ?: defaults.historyLimit,
+            // an imported settings file can hold any number
+            fontSize = (preferences[FONT_SIZE] ?: defaults.fontSize).coerceIn(Config.FONT_SIZES),
         )
     }
 
@@ -60,6 +63,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, scope: Corout
         preferences[CUSTOM_CSS] = settings.customCss
         preferences[HISTORY_ENABLED] = settings.historyEnabled
         preferences[HISTORY_LIMIT] = settings.historyLimit
+        preferences[FONT_SIZE] = settings.fontSize
     }
 
     private inline fun <reified T : Enum<T>> enumOf(name: String?, default: T): T = enumValues<T>().find { it.name == name } ?: default
@@ -71,5 +75,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, scope: Corout
         val CUSTOM_CSS = stringPreferencesKey("custom_css")
         val HISTORY_ENABLED = booleanPreferencesKey("history_enabled")
         val HISTORY_LIMIT = intPreferencesKey("history_limit")
+        val FONT_SIZE = intPreferencesKey("font_size")
     }
 }

@@ -129,7 +129,15 @@ class StoresTest {
 
     @Test
     fun `an export restores settings, order and state on another phone`() = runBlocking {
-        val exported = Settings(ThemeMode.Dark, dynamicColor = false, PopupMode.FloatingCard, "b { color: red }\n", historyEnabled = false, historyLimit = 7)
+        val exported = Settings(
+            theme = ThemeMode.Dark,
+            dynamicColor = true,
+            popup = PopupMode.FloatingCard,
+            customCss = "b { color: red }\n",
+            historyEnabled = false,
+            historyLimit = 7,
+            fontSize = 20,
+        )
         val source = repositoryWith(DictionaryZip.russianSlovak(), DictionaryZip.russianEnglish(), DictionaryZip.slovakRussian())
         val (slovak, english, reverse) = source.load().map { it.id }
         source.reorder(listOf(reverse, english, slovak))

@@ -30,6 +30,12 @@ object Config {
     /** History entries kept unless the user chooses another number. */
     const val DEFAULT_HISTORY_LIMIT = 500
 
+    // Results
+
+    /** Font sizes the user can choose for results, in CSS pixels; Yomitan's own is 14. */
+    val FONT_SIZES = 12..24
+    const val DEFAULT_FONT_SIZE = 16
+
     // Popup
 
     /** Size of the floating card, as shares of the screen. */

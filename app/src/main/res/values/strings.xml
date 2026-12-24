@@ -86,6 +86,8 @@
     <string name="settings_popup_card">Floating card</string>
     <string name="settings_popup_card_hint">A card over the top half of the screen</string>
     <string name="settings_results">Results</string>
+    <string name="settings_font_size">Font size</string>
+    <string name="settings_font_size_sample">кни́га: kniha, book</string>
     <string name="settings_custom_css">Custom CSS</string>
     <string name="settings_custom_css_none">None</string>
     <plurals name="settings_custom_css_lines">

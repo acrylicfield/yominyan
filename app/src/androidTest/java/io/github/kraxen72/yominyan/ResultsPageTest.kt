@@ -155,6 +155,9 @@ class ResultsPageTest {
         settings.update { it.copy(customCss = ".gloss-content { font-size: 1.2em }") }
         assertShows("#custom-css", ".gloss-content { font-size: 1.2em }")
 
+        settings.update { it.copy(fontSize = 20) }
+        assertShows("html[style*=\"font-size: 20px\"] #custom-css", ".gloss-content { font-size: 1.2em }")
+
         withContext(Dispatchers.Main) { page.setAppearance(ResultsPage.Appearance(dark = true, Color.BLACK)) }
         assertShows("html[data-theme=dark] #no-results p", "Nyothing found")
     }

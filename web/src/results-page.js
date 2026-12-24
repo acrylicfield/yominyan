@@ -41,12 +41,14 @@ export class ResultsPage {
         this.refreshAppearance();
     }
 
-    /** Applies the theme and the background color of the screen around the page. */
+    /** Applies the theme and background color of the screen around the page, and the font size. */
     refreshAppearance() {
-        const {theme, backgroundColor} = this._bridge.getSettings();
+        const {theme, backgroundColor, fontSize} = this._bridge.getSettings();
         const {dataset, style} = document.documentElement;
         dataset.theme = theme;
         style.setProperty('--background-color', backgroundColor);
+        // Yomitan's styles scale everything else with it
+        style.fontSize = `${fontSize}px`;
     }
 
     /** @param {import('./lookup.js').LookupResults} results */
