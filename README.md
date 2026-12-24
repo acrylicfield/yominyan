@@ -3,7 +3,7 @@
 # Yominyan
 
 An offline Android dictionary for [Yomitan](https://github.com/yomidevs/yomitan) dictionaries.
-Select a word in any app, pick **Yominyan** from the selection menu, and a popup shows its definitions the way Yomitan does on a computer.
+Select a word in another app, pick **Yominyan** from the selection menu, and a popup shows its definitions the way Yomitan does on a computer.
 
 Yominyan works without network access and does not request the `INTERNET` permission.
 
@@ -13,7 +13,7 @@ Yominyan works without network access and does not request the `INTERNET` permis
 
 1. Open Yominyan, go to **Dictionaries** and tap **Import**. Pick one or more Yomitan format 3 zips.
 2. Drag dictionaries into the order you want their definitions to appear.
-3. Select a word in any app and tap **Yominyan**. You can also share text to it, or type in the **Search** tab.
+3. Select a word in another app and tap **Yominyan**. You can also share text to it, or type in the **Search** tab.
 
 Yominyan picks the language from the script of the selected word:
 
@@ -32,9 +32,17 @@ To show the popup at the top of the screen, choose **Settings › Popup › Floa
 
 ### Yominyan is missing from the selection menu
 
-Samsung phones with One UI only list the apps you allow there. Select some text, open **⋮** in the menu, tap **Manage apps** and turn Yominyan on. It is near the end of the list, which Android sorts by package name.
+Tap **Share** in the menu and choose **Yominyan**. The same popup opens.
 
-Allowed apps follow Copy and Share, also sorted by package name. The fewer you allow, the more likely Yominyan appears without opening **⋮**.
+Some apps never list Yominyan, and **Share** is the only way there. Since Android 11, an app sees other apps' text tools only if its developer [declared that it uses them](https://developer.android.com/training/package-visibility/use-cases#custom-text-selection-actions). You can ask the app's developer to add the declaration.
+
+Samsung phones with One UI also hide text tools until you allow them:
+
+1. Select text in an app that lists other text tools, such as AnkiDroid. In an app without the declaration, the next screen may leave Yominyan out.
+2. Open **⋮** in the menu and tap **Manage apps**.
+3. Drag the sheet up and scroll to the end of the list, then turn Yominyan on.
+
+Allowed apps follow Copy and Share, sorted by package name. The fewer you allow, the more likely Yominyan appears without opening **⋮**.
 
 ## Forms dictionaries
 
