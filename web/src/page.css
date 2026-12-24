@@ -74,10 +74,6 @@ mark {
     color: var(--text-color-light2);
 }
 .empty-state-cat {
-    width: 4.5em;
-    fill: none;
-    stroke: var(--text-color-light4);
-    stroke-width: 2.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    width: 5em;
+    fill: var(--text-color-light4);
 }
