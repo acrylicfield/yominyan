@@ -24,6 +24,8 @@ enum class PopupMode { BottomSheet, FloatingCard }
  * The user's settings. Dictionary order and state are in the dictionary list.
  *
  * @property findSimilarWords whether a lookup without an exact match shows words that look alike
+ * @property inflectionRows whether a long list of inflections ("genitive singular") becomes two rows that
+ *   scroll sideways
  */
 @Serializable
 data class Settings(
@@ -35,6 +37,7 @@ data class Settings(
     val historyLimit: Int = Config.DEFAULT_HISTORY_LIMIT,
     val fontSize: Int = Config.DEFAULT_FONT_SIZE,
     val findSimilarWords: Boolean = true,
+    val inflectionRows: Boolean = false,
 )
 
 /** Keeps [Settings] in a preferences file. */
@@ -59,6 +62,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, scope: Corout
             historyLimit = (preferences[HISTORY_LIMIT] ?: defaults.historyLimit).coerceAtLeast(1),
             fontSize = (preferences[FONT_SIZE] ?: defaults.fontSize).coerceIn(Config.FONT_SIZES),
             findSimilarWords = preferences[FIND_SIMILAR_WORDS] ?: defaults.findSimilarWords,
+            inflectionRows = preferences[INFLECTION_ROWS] ?: defaults.inflectionRows,
         )
     }
 
@@ -71,6 +75,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, scope: Corout
         preferences[HISTORY_LIMIT] = settings.historyLimit
         preferences[FONT_SIZE] = settings.fontSize
         preferences[FIND_SIMILAR_WORDS] = settings.findSimilarWords
+        preferences[INFLECTION_ROWS] = settings.inflectionRows
     }
 
     private inline fun <reified T : Enum<T>> enumOf(name: String?, default: T): T = enumValues<T>().find { it.name == name } ?: default
@@ -84,5 +89,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, scope: Corout
         val HISTORY_LIMIT = intPreferencesKey("history_limit")
         val FONT_SIZE = intPreferencesKey("font_size")
         val FIND_SIMILAR_WORDS = booleanPreferencesKey("find_similar_words")
+        val INFLECTION_ROWS = booleanPreferencesKey("inflection_rows")
     }
 }

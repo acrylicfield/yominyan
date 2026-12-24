@@ -138,6 +138,7 @@ class StoresTest {
             historyLimit = 7,
             fontSize = 20,
             findSimilarWords = false,
+            inflectionRows = true,
         )
         val source = repositoryWith(DictionaryZip.russianSlovak(), DictionaryZip.russianEnglish(), DictionaryZip.slovakRussian())
         val (slovak, english, reverse) = source.load().map { it.id }

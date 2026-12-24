@@ -151,6 +151,9 @@ private fun ResultsGroup(settings: Settings, actions: SettingsActions) {
         toggle(R.string.settings_similar_words, R.string.settings_similar_words_hint, settings.findSimilarWords) { on ->
             actions.update { it.copy(findSimilarWords = on) }
         }
+        toggle(R.string.settings_inflection_rows, R.string.settings_inflection_rows_hint, settings.inflectionRows) { on ->
+            actions.update { it.copy(inflectionRows = on) }
+        }
         action(R.string.settings_custom_css, actions.editCustomCss) {
             val lines = settings.customCss.lines().size
             if (settings.customCss.isBlank()) stringResource(R.string.settings_custom_css_none)

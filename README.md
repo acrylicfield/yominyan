@@ -30,6 +30,8 @@ If nothing matches exactly, Yominyan shows similar words. This helps with text f
 
 To show the popup at the top of the screen, choose **Settings › Popup › Floating card**.
 
+Some words list many inflections, such as "genitive singular". Turn on **Settings › Results › Compact inflections** to fit a long list into two rows that scroll sideways.
+
 ### Yominyan is missing from the selection menu
 
 Tap **Share** in the menu and choose **Yominyan**. The same popup opens.

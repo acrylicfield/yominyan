@@ -58,6 +58,7 @@ class SettingsScreensTest {
         tap("Material You colors")
         tap("Floating card")
         tap("Find misread words")
+        tap("Compact inflections")
         tap("Remember looked-up words")
         composeRule.onNodeWithContentDescription("Font size").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
 
@@ -68,6 +69,7 @@ class SettingsScreensTest {
             historyEnabled = false,
             fontSize = 20,
             findSimilarWords = false,
+            inflectionRows = true,
         )
         assertEquals(expected, settings)
     }

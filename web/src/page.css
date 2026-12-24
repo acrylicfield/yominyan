@@ -55,6 +55,76 @@ body {
     display: none;
 }
 
+/* "Compact inflections": a long list of inflections becomes two rows that scroll sideways together */
+.inflection-rows {
+    position: relative;
+    margin: 0.25em 0 0.6em;
+    /* lets the fades, which sit beside the scroller, follow its scroll position */
+    timeline-scope: --inflection-rows;
+}
+.inflection-rows-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    scroll-timeline: --inflection-rows x;
+}
+.inflection-rows-scroll::-webkit-scrollbar {
+    display: none;
+}
+/* both rows share one line while they fit; otherwise the second goes below the first */
+.inflection-rows-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3em;
+}
+.inflection-rows .inflection-rule-chains {
+    flex-wrap: nowrap;
+    margin: 0;
+}
+.inflection-rows .inflection-rule-chain {
+    white-space: nowrap;
+}
+/* fades at either end show that more chips continue off screen. Without overflow the scroll
+   timeline is inactive and both stay hidden, as they do in a WebView without scroll timelines. */
+.inflection-fade {
+    position: absolute;
+    inset-block: 0;
+    width: 24px;
+    pointer-events: none;
+    opacity: 0;
+}
+.inflection-fade.start {
+    left: 0;
+    background: linear-gradient(to right, var(--background-color), transparent);
+}
+.inflection-fade.end {
+    right: 0;
+    background: linear-gradient(to left, var(--background-color), transparent);
+}
+@supports (timeline-scope: --inflection-rows) {
+    .inflection-fade {
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --inflection-rows;
+    }
+    .inflection-fade.start {
+        animation-name: inflection-fade-in;
+        animation-range: 0px 32px;
+    }
+    .inflection-fade.end {
+        animation-name: inflection-fade-out;
+        animation-range: calc(100% - 32px) 100%;
+    }
+}
+@keyframes inflection-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes inflection-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
 /* a headword stays on one line; fitHeadwords shrinks one that is wider than the screen */
 .headword-term {
     white-space: nowrap;
