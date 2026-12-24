@@ -106,12 +106,12 @@ export class FixedTerms extends DictionaryDatabase {
      */
     constructor(bridge, entries) {
         super(bridge);
-        this._entries = entries;
+        this.entries = entries;
     }
 
     async findTermsBulk(terms) {
         // `Translator` also searches for the lemmas of form-of entries, of which there are none
-        return terms.length === 0 ? [] : this._entries;
+        return terms.length === 0 ? [] : this.entries;
     }
 }
 

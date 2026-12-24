@@ -48,9 +48,10 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     fun findTermsBulk(request: String): String {
         val search = json.decodeFromString<TermsRequest>(request)
         val termsJson = search.terms.toJsonArray()
+        val found = readEach(select(search.dictionaries)) { findTerms(termsJson) }
         return rows {
-            for (dictionary in select(search.dictionaries)) {
-                for (match in read(dictionary) { findTerms(termsJson) }) {
+            for ((dictionary, matches) in found) {
+                for (match in matches) {
                     val matchSource = if (match.matchedReading) "reading" else "term"
                     addTerm(dictionary, match.index, matchSource, match.row)
                 }
@@ -60,11 +61,10 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
 
     fun findTermsExactBulk(request: String): String {
         val exactTerms = json.decodeFromString<TermsWithReadingRequest>(request)
+        val found = readEach(select(exactTerms.dictionaries)) { exactTerms.items.map { findTermsExact(it.term, it.reading) } }
         return rows {
-            for (dictionary in select(exactTerms.dictionaries)) {
-                exactTerms.items.forEachIndexed { index, item ->
-                    read(dictionary) { findTermsExact(item.term, item.reading) }.forEach { addTerm(dictionary, index, "term", it) }
-                }
+            for ((dictionary, termsOfItems) in found) {
+                termsOfItems.forEachIndexed { index, terms -> terms.forEach { addTerm(dictionary, index, "term", it) } }
             }
         }
     }
@@ -79,9 +79,10 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     fun findTermMetaBulk(request: String): String {
         val search = json.decodeFromString<TermsRequest>(request)
         val termsJson = search.terms.toJsonArray()
+        val found = readEach(select(search.dictionaries)) { findTermMeta(termsJson) }
         return rows {
-            for (dictionary in select(search.dictionaries)) {
-                for (match in read(dictionary) { findTermMeta(termsJson) }) addMeta(dictionary, "term", match)
+            for ((dictionary, matches) in found) {
+                for (match in matches) addMeta(dictionary, "term", match)
             }
         }
     }
@@ -89,9 +90,10 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     fun findKanjiBulk(request: String): String {
         val search = json.decodeFromString<TermsRequest>(request)
         val charactersJson = search.terms.toJsonArray()
+        val found = readEach(select(search.dictionaries).filter { it.kanjiCount > 0 }) { findKanji(charactersJson) }
         return rows {
-            for (dictionary in select(search.dictionaries).filter { it.kanjiCount > 0 }) {
-                for (match in read(dictionary) { findKanji(charactersJson) }) addKanji(dictionary, match)
+            for ((dictionary, matches) in found) {
+                for (match in matches) addKanji(dictionary, match)
             }
         }
     }
@@ -99,9 +101,10 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     fun findKanjiMetaBulk(request: String): String {
         val search = json.decodeFromString<TermsRequest>(request)
         val charactersJson = search.terms.toJsonArray()
+        val found = readEach(select(search.dictionaries).filter { it.kanjiFrequencyCount > 0 }) { findKanjiMeta(charactersJson) }
         return rows {
-            for (dictionary in select(search.dictionaries).filter { it.kanjiFrequencyCount > 0 }) {
-                for (match in read(dictionary) { findKanjiMeta(charactersJson) }) addMeta(dictionary, "character", match)
+            for ((dictionary, matches) in found) {
+                for (match in matches) addMeta(dictionary, "character", match)
             }
         }
     }
@@ -134,8 +137,8 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
         val search = json.decodeFromString<TermsRequest>(request)
         val termsJson = search.terms.toJsonArray()
         val counts = LinkedHashMap<String, Long>()
-        for (dictionary in select(search.dictionaries)) {
-            for (word in read(dictionary) { find(termsJson) }) counts.merge(word.text, word.entryCount, Long::plus)
+        for ((_, words) in readEach(select(search.dictionaries)) { find(termsJson) }) {
+            for (word in words) counts.merge(word.text, word.entryCount, Long::plus)
         }
         return rows {
             for ((term, count) in counts) {
@@ -155,9 +158,10 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
             read(dictionaries[index]) { searchDefinitions(query, limit) }
         }
 
-        val terms = ranked.groupBy({ it.dictionaryIndex }, { it.id }).mapValues { (index, ids) ->
-            read(dictionaries[index]) { findTermsById(ids) }.associateBy(DictionaryFile.Term::id)
-        }
+        val idsByDictionary = ranked.groupBy({ it.dictionaryIndex }, { it.id }).entries.toList()
+        val terms = idsByDictionary.mapParallel { (index, ids) ->
+            index to read(dictionaries[index]) { findTermsById(ids) }.associateBy(DictionaryFile.Term::id)
+        }.toMap()
         return rows {
             for (match in ranked) {
                 val term = terms.getValue(match.dictionaryIndex)[match.id] ?: continue
@@ -200,6 +204,10 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     // a dictionary deleted during a lookup has no entries any more
     private fun <T> read(dictionary: Dictionary, query: DictionaryFile.() -> List<T>): List<T> =
         repository.readFile(dictionary.id, query).orEmpty()
+
+    /** Runs [query] in all of [dictionaries] at once; the answers keep the dictionaries' order. */
+    private fun <T> readEach(dictionaries: List<Dictionary>, query: DictionaryFile.() -> List<T>): List<Pair<Dictionary, List<T>>> =
+        dictionaries.mapParallel { it to read(it, query) }
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true }

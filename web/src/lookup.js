@@ -53,6 +53,9 @@ export class Lookup {
         this._database = new DictionaryDatabase(bridge);
         this._translator = new Translator(this._database);
         this._translator.prepare();
+        // one for all lookups, because a new one asks the database for every tag again
+        this._rankedTerms = new FixedTerms(bridge, []);
+        this._rankingTranslator = new Translator(this._rankedTerms);
 
         this._transformers = new Map();
         for (const {code, transforms} of LANGUAGES) {
@@ -67,6 +70,7 @@ export class Lookup {
     /** Reads the enabled dictionaries and the settings again. Call it after they changed. */
     refresh() {
         this._translator.clearDatabaseCaches();
+        this._rankingTranslator.clearDatabaseCaches();
         this._dictionaries = this._bridge.getEnabledDictionaries().map((dictionary, index) => ({...dictionary, index}));
         this._findsSimilarWords = this._bridge.getSettings().findsSimilarWords;
     }
@@ -268,9 +272,9 @@ export class Lookup {
             const entries = rows.filter(({dictionary}) => titles.has(dictionary)).map(createTermEntry);
             if (entries.length === 0) { continue; }
 
-            const translator = new Translator(new FixedTerms(this._bridge, entries));
+            this._rankedTerms.entries = entries;
             const options = {...createFindTermsOptions(language, dictionaries), deinflect: false};
-            const {dictionaryEntries} = await translator.findTerms('group', text, options);
+            const {dictionaryEntries} = await this._rankingTranslator.findTerms('group', text, options);
             results.push(...dictionaryEntries.map((entry) => ({entry, language: language.code})));
         }
 

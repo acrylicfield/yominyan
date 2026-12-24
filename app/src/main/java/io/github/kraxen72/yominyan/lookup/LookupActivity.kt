@@ -28,6 +28,8 @@ class LookupActivity : ComponentActivity() {
         selection = savedInstanceState?.getString(SELECTION) ?: selectedText(intent)
 
         val app = yominyan
+        // composing the popup takes about as long as a lookup, so the two run side by side
+        if (savedInstanceState == null) app.resultsPage.lookupAhead(LookupRequest(selection, Direction.Auto))
         setContent {
             val settings by app.settings.settings.collectAsStateWithLifecycle()
             val dictionaries by app.dictionaries.dictionaries.collectAsStateWithLifecycle()

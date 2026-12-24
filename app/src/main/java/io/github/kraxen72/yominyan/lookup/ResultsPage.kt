@@ -63,6 +63,12 @@ class ResultsPage(
     private var request: LookupRequest? = null
     private var pageLoaded = false
 
+    /** whether the page has had results since it got [request] */
+    private var hasResults = false
+
+    /** whether [lookupAhead] started [request] and no screen has asked for it yet */
+    private var isAhead = false
+
     @Volatile
     private var appearance = Appearance(dark = false, backgroundColor = Color.WHITE)
 
@@ -88,7 +94,8 @@ class ResultsPage(
 
         val previous = this.container
         this.container = container
-        request = null
+        // without a screen before, a request is one that lookupAhead started for this screen
+        if (previous != null) request = null
         // Android may close a popup's window long before the popup calls detach
         val isLeftover = previous != null && previous.windowVisibility != View.VISIBLE
         if (isLeftover) replaceWebView() else webView?.let(::moveIntoContainer)
@@ -109,9 +116,29 @@ class ResultsPage(
 
     /** Shows the results for [request], unless the page shows them already. */
     fun lookup(request: LookupRequest) {
-        if (request == this.request) return
-        this.request = request
-        runLookup()
+        val wasAhead = isAhead
+        isAhead = false
+
+        if (request != this.request) {
+            this.request = request
+            hasResults = false
+            runLookup()
+        } else if (wasAhead && hasResults) {
+            reveal()
+        }
+    }
+
+    /**
+     * Starts [lookup] before a screen has attached the page, so the lookup runs while the screen
+     * opens. Does nothing while another screen shows the page.
+     */
+    fun lookupAhead(request: LookupRequest) {
+        container?.let { current ->
+            if (current.windowVisibility == View.VISIBLE) return
+            detach(current)
+        }
+        lookup(request)
+        isAhead = true
     }
 
     fun setAppearance(appearance: Appearance) {
@@ -155,6 +182,7 @@ class ResultsPage(
 
         webView = view
         pageLoaded = false
+        hasResults = false
         view.loadUrl(PAGE_URL)
         if (container != null) moveIntoContainer(view)
     }
@@ -177,6 +205,16 @@ class ResultsPage(
         container.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
+    /** Makes the page visible once the new results are drawn, so the ones before never flash up. */
+    private fun reveal() {
+        val view = webView ?: return
+        view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) {
+                if (request != null) view.alpha = 1f
+            }
+        })
+    }
+
     /** Runs on the WebView's thread; moves to the main thread for everything but plain reads. */
     private inner class BridgePage : ResultsBridge.Page {
 
@@ -195,13 +233,9 @@ class ResultsPage(
 
         override fun onResultsHeight(height: Int) {
             mainScope.launch {
-                val view = webView ?: return@launch
-                // waits until the new results are drawn, so the ones before never flash up
-                view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
-                    override fun onComplete(requestId: Long) {
-                        if (request != null) view.alpha = 1f
-                    }
-                })
+                hasResults = true
+                // results of lookupAhead stay hidden until a screen has set how they look
+                if (!isAhead) reveal()
             }
         }
 

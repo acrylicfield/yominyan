@@ -29,7 +29,7 @@ class DictionaryRepository(
 ) {
     private val current = MutableStateFlow<List<Dictionary>?>(null)
 
-    // guarded by itself: lookups run on the WebView's thread while the list changes on others
+    // guarded by itself: lookups run on their own threads while the list changes on others
     private val openFiles = mutableMapOf<Long, DictionaryFile>()
 
     /** Every dictionary in priority order; null while the list loads. */
@@ -46,13 +46,14 @@ class DictionaryRepository(
     suspend fun load(): List<Dictionary> = current.filterNotNull().first()
 
     /**
-     * Runs [read] on the dictionary's entries.
+     * Runs [read] on the dictionary's entries. Threads can read different dictionaries at once.
      *
      * @return null when the dictionary was deleted meanwhile
      */
-    fun <T> readFile(id: Long, read: (DictionaryFile) -> T): T? = synchronized(openFiles) {
-        val file = openFiles[id] ?: fileOf(id).takeIf { it.exists() }?.let(DictionaryFile::open)?.also { openFiles[id] = it }
-        file?.let(read)
+    fun <T> readFile(id: Long, read: (DictionaryFile) -> T): T? = openFile(id)?.let(read)
+
+    private fun openFile(id: Long): DictionaryFile? = synchronized(openFiles) {
+        openFiles[id] ?: fileOf(id).takeIf { it.exists() }?.let(DictionaryFile::open)?.also { openFiles[id] = it }
     }
 
     /**

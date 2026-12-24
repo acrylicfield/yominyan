@@ -15,6 +15,8 @@ import java.io.File
  */
 class DictionaryFile private constructor(private val connection: SQLiteConnection) : Closeable {
 
+    private var isClosed = false
+
     /** A term row; [readingOrNull] is null when it equals the expression. */
     class Term(
         val id: Long,
@@ -136,12 +138,15 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
     ) { DefinitionMatch(it.getLong(0), it.getLong(1)) }
 
     @Synchronized
-    override fun close() = connection.close()
+    override fun close() {
+        isClosed = true
+        connection.close()
+    }
 
-    // lookups come from the WebView's thread and tests; a connection serves one thread at a time
+    // a connection serves one thread at a time; a dictionary deleted during a lookup has no entries
     @Synchronized
     private fun <T> select(sql: String, vararg arguments: Any?, map: (SQLiteStatement) -> T): List<T> =
-        connection.query(sql, *arguments, map = map)
+        if (isClosed) emptyList() else connection.query(sql, *arguments, map = map)
 
     companion object {
         private const val TERM_COLUMNS =

@@ -16,11 +16,14 @@ class ReverseSearch(private val forms: List<String>, private val articles: List<
 
     class Match(val dictionaryIndex: Int, val id: Long)
 
+    private class FormQuery(val query: String, val isBaseForm: Boolean)
+
     private class Candidate(val dictionaryIndex: Int, val isBaseForm: Boolean, val match: DictionaryFile.DefinitionMatch)
 
     /**
      * @param dictionaryCount how many dictionaries to search, highest priority first
-     * @param search runs one full-text query in the dictionary with an index
+     * @param search runs one full-text query in the dictionary with an index; different dictionaries
+     *   are searched at once
      */
     fun run(
         dictionaryCount: Int,
@@ -31,10 +34,17 @@ class ReverseSearch(private val forms: List<String>, private val articles: List<
         val searchable = forms.filter { form -> form.any(Char::isLetterOrDigit) }
 
         for (rank in queries) {
-            val candidates = searchable.flatMapIndexed { formIndex, form ->
-                val query = rank(form) ?: return@flatMapIndexed emptyList()
-                (0 until dictionaryCount).flatMap { dictionary ->
-                    search(dictionary, query, limit).map { Candidate(dictionary, isBaseForm = formIndex > 0, it) }
+            val formQueries = searchable.mapIndexedNotNull { formIndex, form -> rank(form)?.let { FormQuery(it, isBaseForm = formIndex > 0) } }
+            if (formQueries.isEmpty()) continue
+
+            val matches = (0 until dictionaryCount).toList().mapParallel { dictionary ->
+                formQueries.map { search(dictionary, it.query, limit) }
+            }
+
+            // by form first, which decides the order of equal candidates
+            val candidates = formQueries.flatMapIndexed { queryIndex, formQuery ->
+                matches.flatMapIndexed { dictionary, found ->
+                    found[queryIndex].map { Candidate(dictionary, formQuery.isBaseForm, it) }
                 }
             }
             val sorted = candidates.sortedWith(compareBy({ it.isBaseForm }, { it.match.length }, { it.dictionaryIndex }))
