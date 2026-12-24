@@ -211,7 +211,7 @@ private val NUMERIC_REVISION = Regex("""\d+(\.\d+)*""")
 /** Compares revisions as Yomitan does: number by number when both are like `2026.12.13`, else as text. */
 fun compareRevisions(new: String, old: String): RevisionOrder {
     val difference = if (NUMERIC_REVISION.matches(new) && NUMERIC_REVISION.matches(old)) {
-        val pairs = new.split('.').map(String::toLong) to old.split('.').map(String::toLong)
+        val pairs = new.split('.').map(String::toBigInteger) to old.split('.').map(String::toBigInteger)
         pairs.first.zip(pairs.second).map { (a, b) -> a.compareTo(b) }.firstOrNull { it != 0 }
             ?: pairs.first.size.compareTo(pairs.second.size)
     } else {

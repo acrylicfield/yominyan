@@ -55,8 +55,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, scope: Corout
             popup = enumOf(preferences[POPUP], defaults.popup),
             customCss = preferences[CUSTOM_CSS] ?: defaults.customCss,
             historyEnabled = preferences[HISTORY_ENABLED] ?: defaults.historyEnabled,
-            historyLimit = preferences[HISTORY_LIMIT] ?: defaults.historyLimit,
             // an imported settings file can hold any number
+            historyLimit = (preferences[HISTORY_LIMIT] ?: defaults.historyLimit).coerceAtLeast(1),
             fontSize = (preferences[FONT_SIZE] ?: defaults.fontSize).coerceIn(Config.FONT_SIZES),
             findSimilarWords = preferences[FIND_SIMILAR_WORDS] ?: defaults.findSimilarWords,
         )

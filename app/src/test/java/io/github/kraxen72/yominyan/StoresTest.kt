@@ -161,6 +161,13 @@ class StoresTest {
     }
 
     @Test
+    fun `numbers outside their range are moved into it`(): Unit = runBlocking {
+        settings.update { it.copy(historyLimit = 0, fontSize = 99) }
+
+        awaitSettings(Settings(historyLimit = 1, fontSize = 24))
+    }
+
+    @Test
     fun `an import of another file changes nothing`() = runBlocking {
         val changed = Settings(theme = ThemeMode.Light)
         settings.update { changed }

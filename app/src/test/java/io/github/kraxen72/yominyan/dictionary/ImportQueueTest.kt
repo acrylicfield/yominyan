@@ -118,6 +118,7 @@ class ImportQueueTest {
         assertEquals(RevisionOrder.Newer, compareRevisions("2026.12.13", "2026.9.30"))
         assertEquals(RevisionOrder.Older, compareRevisions("1.9", "1.10"))
         assertEquals(RevisionOrder.Newer, compareRevisions("1.0.1", "1.0"))
+        assertEquals(RevisionOrder.Newer, compareRevisions("20261224043000123457", "20261224043000123456"))
         assertEquals(RevisionOrder.Same, compareRevisions("rev-b", "rev-b"))
         assertEquals(RevisionOrder.Newer, compareRevisions("rev-b", "rev-a"))
     }
