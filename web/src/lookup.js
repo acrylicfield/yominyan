@@ -93,17 +93,23 @@ export class Lookup {
 
         const similarWords = new Set();
         if (this._findsSimilarWords) {
+            const hasExactDefinitions = definitionMatches.length > 0;
+            const inDefinitions = hasExactDefinitions ? null : this._findSimilarWordInDefinitions(query, languages, definitionDictionaries);
             // an exact match in definitions leaves only lost accents as a reason to look further
-            const maxCost = definitionMatches.length > 0 ? MAX_ACCENT_COST : Infinity;
-            for (const {word, entries} of await this._findSimilarHeadwords(query, languages, headwords, maxCost)) {
+            const maxCost = hasExactDefinitions ? MAX_ACCENT_COST : (inDefinitions?.cost ?? Infinity) + SIMILAR_COST_RANGE;
+
+            const similarHeadwords = await this._findSimilarHeadwords(query, languages, headwords, maxCost);
+            for (const {word, entries} of similarHeadwords) {
                 headwords.push(...entries);
                 similarWords.add(word);
             }
-            const word = definitionMatches.length > 0 ? null : this._findSimilarWordInDefinitions(query, languages, definitionDictionaries);
-            if (word !== null) {
-                searchedForms = await this._getSearchedForms(word, languages);
+
+            const bestCost = similarHeadwords[0]?.cost ?? Infinity;
+            if (inDefinitions !== null && inDefinitions.cost <= bestCost + SIMILAR_COST_RANGE) {
+                searchedForms = await this._getSearchedForms(inDefinitions.word, languages);
                 definitionMatches = await this._findInDefinitions(searchedForms, definitionDictionaries, languages, headwords);
-                similarWords.add(word);
+                const isShown = [...similarWords].some((word) => fold(word) === inDefinitions.word);
+                if (!isShown) { similarWords.add(inDefinitions.word); }
             }
         }
         const isMerged = similarWords.size > 0 || new Set(headwords.map(({language}) => language)).size > 1;
@@ -118,8 +124,8 @@ export class Lookup {
      * Finds headwords that the first word of the text may have been before it was misread.
      *
      * @param {Result[]} exactResults what the text itself finds
-     * @param {number} maxCost see `guessWords`
-     * @returns {Promise<{word: string, entries: Result[]}[]>} best guess first
+     * @param {number} maxCost leaves out guesses that cost more, see `guessWords`
+     * @returns {Promise<{word: string, cost: number, entries: Result[]}[]>} each language's best guess first
      */
     async _findSimilarHeadwords(query, languages, exactResults, maxCost) {
         const results = [];
@@ -138,7 +144,7 @@ export class Lookup {
                 if (newEntries.length === 0) { continue; }
 
                 for (const {entry} of newEntries) { shown.add(getHeadwordKey(entry)); }
-                results.push({word, entries: newEntries});
+                results.push({word, cost: guesses.get(word), entries: newEntries});
             }
         }
         return results;
@@ -147,7 +153,7 @@ export class Lookup {
     /**
      * Finds the word in definitions that the first word of the text may have been.
      *
-     * @returns {?string}
+     * @returns {?{word: string, cost: number}} the word as the full-text index has it, without accents
      */
     _findSimilarWordInDefinitions(query, languages, dictionaries) {
         const misreadings = languages.find((language) => language.misreadings)?.misreadings;
@@ -160,7 +166,8 @@ export class Lookup {
             if (!guesses.has(folded)) { guesses.set(folded, cost); }
         }
         const known = this._bridge.query('findKnownWords', {terms: [...guesses.keys()], dictionaries: dictionaries.map(({title}) => title)});
-        return selectBest(known, guesses)[0] ?? null;
+        const [word] = selectBest(known, guesses);
+        return typeof word === 'undefined' ? null : {word, cost: guesses.get(word)};
     }
 
     /** Looks the text up in each language's own dictionaries. */

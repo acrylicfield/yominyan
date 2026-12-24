@@ -321,6 +321,16 @@ describe('misread words', () => {
         assert.deepEqual(page.texts('#similar-word-list a'), ['book']);
     });
 
+    it('prefers the likelier word when headwords and definitions have different ones', async () => {
+        const page = openPage([{...SLOVAK_RUSSIAN, terms: [term('bok', [senses('бок')])]}, WIKTIONARY_RU_EN]);
+
+        await page.lookup('b0ok');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), []);
+        assert.deepEqual(page.headwords('definition-matches'), ['книга']);
+        assert.deepEqual(page.texts('#similar-word-list a'), ['book']);
+    });
+
     it('finds a Japanese word whose kana were read as Chinese characters', async () => {
         const page = openPage([{...JAPANESE_ENGLISH, terms: [term('カメラ', ['camera']), term('力', ['power'])]}]);
 
