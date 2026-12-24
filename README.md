@@ -15,15 +15,26 @@ Yominyan works without network access and does not request the `INTERNET` permis
 2. Drag dictionaries into the order you want their definitions to appear.
 3. Select a word in any app and tap **Yominyan**. You can also share text to it, or type in the **Search** tab.
 
-Russian words are looked up as headwords.
-Slovak and English words are looked up as headwords and also inside the definitions of Russian dictionaries. Those matches appear under **Found in definitions**.
-The chip next to the search field switches the direction by hand.
+Yominyan picks the language from the script of the selected word:
+
+| Text | Looked up as |
+| --- | --- |
+| Cyrillic | A Russian headword |
+| Latin letters | A Slovak or English headword, a romanized Japanese word, and a word inside the definitions of every dictionary. Matches in definitions appear under **Found in definitions**. |
+| Kana and Chinese characters | A Japanese, Chinese or Cantonese headword, including inflected Japanese words. A single character also shows its entry in kanji dictionaries such as KANJIDIC. |
+| Hangul | A Korean headword, including inflected words |
+
+The chip next to the search field switches the language by hand. It offers the languages of your dictionaries.
+
+If nothing matches exactly, Yominyan shows similar words. This helps with text from a scan, where `книга` may read `кннга`. Turn it off under **Settings › Results › Find misread words** to get only the matches Yomitan would show.
 
 To show the popup at the top of the screen, choose **Settings › Popup › Floating card**.
 
 ### Yominyan is missing from the selection menu
 
 Samsung phones with One UI only list the apps you allow there. Select some text, open **⋮** in the menu, tap **Manage apps** and turn Yominyan on. It is near the end of the list, which Android sorts by package name.
+
+Allowed apps follow Copy and Share, also sorted by package name. The fewer you allow, the more likely Yominyan appears without opening **⋮**.
 
 ## Forms dictionaries
 
