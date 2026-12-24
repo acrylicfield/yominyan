@@ -31,7 +31,6 @@ import io.github.kraxen72.yominyan.ui.segmentColors
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import java.text.NumberFormat
 
 /** What a dictionary says about itself, its languages, and importing it again or deleting it. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,7 +120,7 @@ private fun InformationGroup(dictionary: Dictionary) {
     fun fromIndex(key: String) = (index[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
 
     val facts = listOf(
-        R.string.dictionary_term_count to NumberFormat.getIntegerInstance().format(dictionary.termCount),
+        R.string.dictionary_size to dictionarySize(dictionary),
         R.string.dictionary_revision to dictionary.revision,
         R.string.dictionary_author to fromIndex("author"),
         R.string.dictionary_description to fromIndex("description"),

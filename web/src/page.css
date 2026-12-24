@@ -34,6 +34,23 @@ body {
     display: none;
 }
 
+/* inflections ("genitive singular") as outlined pills that wrap, instead of one line each */
+.inflection-rule-chains {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25em;
+    margin: 0.2em 0;
+}
+.inflection-rule-chain {
+    font-size: 0.9em;
+    padding: 0.05em 0.45em;
+    border: 1px solid currentColor;
+    border-radius: 0.3em;
+}
+.inflection-source-icon {
+    display: none;
+}
+
 .results-section-title {
     margin: 0;
     padding: 1em calc(var(--entry-horizontal-padding) / var(--h2-font-size-no-units)) 0.4em;

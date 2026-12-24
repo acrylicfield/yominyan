@@ -15,6 +15,9 @@
     <string name="direction_auto">Auto</string>
     <string name="direction_from_russian">ru →</string>
     <string name="direction_to_russian">→ ru</string>
+    <string name="direction_from_japanese">ja →</string>
+    <string name="direction_from_chinese">zh →</string>
+    <string name="direction_from_korean">ko →</string>
     <string name="direction_description">Direction: %1$s</string>
 
     <string name="history_empty">Words you look up curl up here</string>
@@ -29,6 +32,12 @@
         <item quantity="one">%1$s term</item>
         <item quantity="other">%1$s terms</item>
     </plurals>
+    <!-- "kanji" has no separate plural -->
+    <string name="dictionary_kanji">%1$s kanji</string>
+    <plurals name="dictionary_frequencies">
+        <item quantity="one">%1$s frequency</item>
+        <item quantity="other">%1$s frequencies</item>
+    </plurals>
     <string name="dictionary_languages">%1$s → %2$s</string>
     <string name="dictionary_reorder">Move %1$s</string>
     <string name="dictionary_enabled">Use %1$s</string>
@@ -37,7 +46,7 @@
     <string name="dictionary_revision">Revision</string>
     <string name="dictionary_author">Author</string>
     <string name="dictionary_description">Description</string>
-    <string name="dictionary_term_count">Terms</string>
+    <string name="dictionary_size">Size</string>
     <string name="dictionary_reimport">Import again</string>
     <string name="dictionary_reimport_hint">Choose a file with the same dictionary to replace this one</string>
     <string name="dictionary_delete">Delete</string>
@@ -49,9 +58,13 @@
     <string name="language_ru">Russian</string>
     <string name="language_sk">Slovak</string>
     <string name="language_en">English</string>
+    <string name="language_ja">Japanese</string>
+    <string name="language_zh">Chinese</string>
+    <string name="language_yue">Cantonese</string>
+    <string name="language_ko">Korean</string>
     <string name="language_other">Other</string>
     <string name="language_code">Language code</string>
-    <string name="language_code_hint">Two or three letters. Yominyan looks up Russian, Slovak and English.</string>
+    <string name="language_code_hint">Two or three letters. Yominyan only looks words up in the languages above.</string>
 
     <string name="import_from_other_app">Import dictionary</string>
     <string name="import_channel">Dictionary import</string>

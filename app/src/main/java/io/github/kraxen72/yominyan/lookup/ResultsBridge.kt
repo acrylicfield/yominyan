@@ -32,6 +32,12 @@ class ResultsBridge(private val queries: DictionaryQueries, private val page: Pa
     fun findTermMetaBulk(request: String): String = queries.findTermMetaBulk(request)
 
     @JavascriptInterface
+    fun findKanjiBulk(request: String): String = queries.findKanjiBulk(request)
+
+    @JavascriptInterface
+    fun findKanjiMetaBulk(request: String): String = queries.findKanjiMetaBulk(request)
+
+    @JavascriptInterface
     fun findTagMetaBulk(request: String): String = queries.findTagMetaBulk(request)
 
     @JavascriptInterface

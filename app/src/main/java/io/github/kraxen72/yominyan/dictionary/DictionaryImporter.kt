@@ -40,7 +40,13 @@ sealed class ImportException(message: String, cause: Throwable? = null) : Except
 }
 
 /** What an import did, for the log and for tests. */
-data class ImportSummary(val termCount: Long, val frequencyCount: Long, val skippedFiles: Int)
+data class ImportSummary(
+    val termCount: Long,
+    val frequencyCount: Long,
+    val kanjiCount: Long,
+    val kanjiFrequencyCount: Long,
+    val skippedFiles: Int,
+)
 
 /** A Yomitan dictionary zip. */
 class DictionaryArchive(private val file: File) {
@@ -68,11 +74,11 @@ class DictionaryArchive(private val file: File) {
     fun readStyles(): String = open { zip -> zip.readText("styles.css").orEmpty() }
 
     /**
-     * Writes the dictionary's terms, frequencies and tags into a new database at [target]. On
+     * Writes the dictionary's terms, kanji, frequencies and tags into a new database at [target]. On
      * failure or cancellation, the caller deletes the incomplete [target].
      *
      * @param sourceLanguage the language of the headwords
-     * @param onProgress gets the share of the term banks that is read, from 0 to 1
+     * @param onProgress gets the share of the banks that is read, from 0 to 1
      */
     suspend fun importInto(target: File, sourceLanguage: String, onProgress: (Float) -> Unit): ImportSummary = open { zip ->
         val (banks, otherFiles) = zip.entries().asSequence().filterNot { it.isDirectory }.partition { BANK_NAME.matches(it.name) }
@@ -89,7 +95,13 @@ class DictionaryArchive(private val file: File) {
                 for (rows in batches) writer.write(rows)
             }
             writer.finish()
-            ImportSummary(writer.termCount, writer.frequencyCount, skippedFiles = otherFiles.count { it.name !in DESCRIPTION_FILES })
+            ImportSummary(
+                termCount = writer.termCount,
+                frequencyCount = writer.frequencyCount,
+                kanjiCount = writer.kanjiCount,
+                kanjiFrequencyCount = writer.kanjiFrequencyCount,
+                skippedFiles = otherFiles.count { it.name !in DESCRIPTION_FILES },
+            )
         }
     }
 
@@ -106,8 +118,8 @@ class DictionaryArchive(private val file: File) {
         getEntry(name)?.let { entry -> getInputStream(entry).bufferedReader().use { it.readText() } }
 
     private companion object {
-        /** `term_bank_1.json` and so on; kanji banks do not match and are skipped. */
-        val BANK_NAME = Regex("""(term_bank|term_meta_bank|tag_bank)_\d+\.json""")
+        /** `term_bank_1.json` and so on. */
+        val BANK_NAME = Regex("""(term|term_meta|kanji|kanji_meta|tag)_bank_\d+\.json""")
         val DESCRIPTION_FILES = setOf("index.json", "styles.css")
     }
 }
@@ -115,13 +127,17 @@ class DictionaryArchive(private val file: File) {
 /** Rows of one kind, as many as one database transaction takes. */
 private sealed interface Rows {
     class Terms(val rows: List<ImportedTerm>) : Rows
-    class TermMeta(val rows: List<DictionaryFile.TermMeta>) : Rows
+    class TermMeta(val rows: List<DictionaryFile.Meta>) : Rows
+    class Kanji(val rows: List<DictionaryFile.Kanji>) : Rows
+    class KanjiMeta(val rows: List<DictionaryFile.Meta>) : Rows
     class Tags(val rows: List<DictionaryFile.Tag>) : Rows
 }
 
 private fun DictionaryFileWriter.write(rows: Rows) = when (rows) {
     is Rows.Terms -> writeTerms(rows.rows)
     is Rows.TermMeta -> writeTermMeta(rows.rows)
+    is Rows.Kanji -> writeKanji(rows.rows)
+    is Rows.KanjiMeta -> writeKanjiMeta(rows.rows)
     is Rows.Tags -> writeTags(rows.rows)
 }
 
@@ -137,7 +153,9 @@ private suspend fun readBank(
         JsonReader(progress.count(zip.getInputStream(bank)).bufferedReader()).use { reader ->
             when {
                 bank.name.startsWith("term_bank") -> reader.readRows(batches, Rows::Terms) { readTerm(sourceLanguage) }
-                bank.name.startsWith("term_meta_bank") -> reader.readRows(batches, Rows::TermMeta) { readTermMeta() }
+                bank.name.startsWith("term_meta_bank") -> reader.readRows(batches, Rows::TermMeta) { readMeta() }
+                bank.name.startsWith("kanji_bank") -> reader.readRows(batches, Rows::Kanji) { readKanji() }
+                bank.name.startsWith("kanji_meta_bank") -> reader.readRows(batches, Rows::KanjiMeta) { readMeta() }
                 else -> reader.readRows(batches, Rows::Tags) { readTag() }
             }
         }
@@ -191,13 +209,22 @@ private fun JsonReader.readTerm(sourceLanguage: String): ImportedTerm {
     return ImportedTerm(expression, reading, definitionTags, termTags, rules, score, sequence, glossaryJson, text)
 }
 
-/** `[expression, mode, data]` */
-private fun JsonReader.readTermMeta(): DictionaryFile.TermMeta {
-    val expression = precompose(nextString())
-    val mode = nextString()
-    val data = StringBuilder().also(::copyValue)
-    return DictionaryFile.TermMeta(expression, mode, data.toString())
-}
+/** `[expression or character, mode, data]` */
+private fun JsonReader.readMeta() = DictionaryFile.Meta(
+    text = precompose(nextString()),
+    mode = nextString(),
+    dataJson = nextJson(),
+)
+
+/** `[character, onyomi, kunyomi, tags, meanings, stats]` */
+private fun JsonReader.readKanji() = DictionaryFile.Kanji(
+    character = precompose(nextString()),
+    onyomi = nextString(),
+    kunyomi = nextString(),
+    tags = nextString(),
+    meaningsJson = nextJson(),
+    statsJson = nextJson(),
+)
 
 /** `[name, category, order, notes, score]` */
 private fun JsonReader.readTag() = DictionaryFile.Tag(
@@ -238,6 +265,8 @@ private fun JsonReader.copyDefinitions(output: StringBuilder): Boolean {
     output.append(']')
     return onlyForms && output.length > 2
 }
+
+private fun JsonReader.nextJson(): String = StringBuilder().also(::copyValue).toString()
 
 /** Copies the next value as compact JSON, without building objects for it. */
 private fun JsonReader.copyValue(output: StringBuilder) {

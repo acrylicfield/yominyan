@@ -62,11 +62,13 @@ data class SentQuery(val text: String, val id: Int)
 /**
  * The search field with the results below it, or the history while the field is empty.
  *
+ * @param directions the directions the user can choose from
  * @param sentQuery replaces the text in the field when it changes
  * @param results shows the results of a lookup; its second argument runs a new one
  */
 @Composable
 fun SearchScreen(
+    directions: List<Direction>,
     sentQuery: SentQuery?,
     history: List<HistoryEntry>?,
     historyActions: HistoryActions,
@@ -106,6 +108,7 @@ fun SearchScreen(
             text = text,
             onTextChange = { text = it },
             onSearch = { search(text.text) },
+            directions = directions,
             direction = direction,
             onDirectionChange = { direction = it },
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 4.dp, bottom = 8.dp),

@@ -61,6 +61,18 @@ class DictionaryScreensTest {
     }
 
     @Test
+    fun `counts what a dictionary has when it is not only terms`() {
+        val kanji = Dictionary(3, "KANJIDIC", "", "ja", "en", enabled = true, termCount = 0, kanjiCount = 13_108, frequencyCount = 0)
+        val both = Dictionary(4, "Both", "", "ja", "en", enabled = true, termCount = 2, kanjiCount = 1)
+        val frequencies = Dictionary(5, "JPDB", "", "ja", "ja", enabled = true, termCount = 0, frequencyCount = 500)
+        show { DictionariesScreen(listOf(kanji, both, frequencies), emptyList(), actions) }
+
+        composeRule.onNodeWithText("ja → en · 13,108 kanji").assertIsDisplayed()
+        composeRule.onNodeWithText("ja → en · 2 terms · 1 kanji").assertIsDisplayed()
+        composeRule.onNodeWithText("ja → ja · 500 frequencies").assertIsDisplayed()
+    }
+
+    @Test
     fun `opens, toggles and imports`() {
         show { DictionariesScreen(listOf(RUSSIAN_SLOVAK, WIKTIONARY), emptyList(), actions) }
 

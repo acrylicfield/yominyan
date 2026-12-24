@@ -13,7 +13,7 @@ export class Bridge {
     /**
      * Runs one database query for many items at once.
      *
-     * @param {'findTermsBulk'|'findTermsExactBulk'|'findTermsBySequenceBulk'|'findTermMetaBulk'|'findTagMetaBulk'|'reverseSearch'} method
+     * @param {'findTermsBulk'|'findTermsExactBulk'|'findTermsBySequenceBulk'|'findTermMetaBulk'|'findKanjiBulk'|'findKanjiMetaBulk'|'findTagMetaBulk'|'reverseSearch'} method
      * @param {object} request
      * @returns {object[]}
      */

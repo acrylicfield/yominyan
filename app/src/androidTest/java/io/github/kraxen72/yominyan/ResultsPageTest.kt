@@ -60,6 +60,8 @@ class ResultsPageTest {
         import(DictionaryZip.russianSlovak(), "ru", "sk")
         import(DictionaryZip.russianEnglish(), "ru", "en")
         import(DictionaryZip.slovakRussian(), "sk", "ru")
+        import(DictionaryZip.japaneseEnglish(), "ja", "en")
+        import(DictionaryZip.koreanEnglish(), "ko", "en")
 
         withContext(Dispatchers.Main) {
             page = ResultsPage(context, dictionaries, settings, scope)
@@ -145,6 +147,26 @@ class ResultsPageTest {
     }
 
     @Test
+    fun findsInflectedJapaneseAndKoreanWords() {
+        lookup("食べませんでした")
+        assertShows("#dictionary-entries .gloss-content", "to eat")
+        assertShows("#dictionary-entries .headword-term rt", "た")
+
+        lookup("읽었어요")
+        assertShows("#dictionary-entries .gloss-content", "to read")
+    }
+
+    @Test
+    fun describesASingleKanjiBelowItsWords() {
+        lookup("猫")
+
+        assertShows("#dictionary-entries .gloss-content", "cat")
+        assertShows(".pronunciation-downstep-notation-number", "1")
+        assertShows(".kanji-gloss-content", "cat")
+        assertShows(".kanji-statistics .kanji-info-table-item-value", "11")
+    }
+
+    @Test
     fun followsChangesOfDictionariesCssAndTheme() = runBlocking {
         lookup("книга")
         assertShows("#dictionary-entries .gloss-content li", "kniha", "book")
@@ -159,6 +181,6 @@ class ResultsPageTest {
         assertShows("html[style*=\"font-size: 20px\"] #custom-css", ".gloss-content { font-size: 1.2em }")
 
         withContext(Dispatchers.Main) { page.setAppearance(ResultsPage.Appearance(dark = true, Color.BLACK)) }
-        assertShows("html[data-theme=dark] #no-results p", "Nyothing found")
+        assertShows("html[data-theme=dark] #no-results p", "Nothing found")
     }
 }

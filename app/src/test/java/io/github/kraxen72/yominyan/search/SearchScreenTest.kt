@@ -46,6 +46,7 @@ class SearchScreenTest {
 
     private var shownRequest: LookupRequest? = null
     private var history by mutableStateOf<List<HistoryEntry>>(emptyList())
+    private var directions by mutableStateOf(listOf(Direction.Auto, Direction.FromRussian, Direction.ToRussian))
     private var sentQuery by mutableStateOf<SentQuery?>(null)
     private val added = mutableListOf<String>()
 
@@ -59,7 +60,7 @@ class SearchScreenTest {
                     delete = { query -> history = history.filterNot { it.query == query } },
                     clear = { history = emptyList() },
                 )
-                SearchScreen(sentQuery, history, actions) { request, openQuery ->
+                SearchScreen(directions, sentQuery, history, actions) { request, openQuery ->
                     shownRequest = request
                     Column {
                         Text("Results")
@@ -128,6 +129,14 @@ class SearchScreenTest {
         }
 
         assertEquals(listOf(Direction.FromRussian, Direction.ToRussian, Direction.Auto), seen)
+    }
+
+    @Test
+    fun `has no direction chip when the dictionaries leave no choice`() {
+        composeRule.runOnUiThread { directions = listOf(Direction.Auto) }
+        advance(500)
+
+        composeRule.onNodeWithContentDescription("Direction", substring = true).assertDoesNotExist()
     }
 
     @Test

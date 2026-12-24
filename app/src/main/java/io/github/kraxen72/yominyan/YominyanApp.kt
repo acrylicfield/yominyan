@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -35,6 +36,7 @@ import io.github.kraxen72.yominyan.dictionary.DictionariesActions
 import io.github.kraxen72.yominyan.dictionary.DictionariesScreen
 import io.github.kraxen72.yominyan.dictionary.DictionaryDetailsScreen
 import io.github.kraxen72.yominyan.dictionary.ImportDialog
+import io.github.kraxen72.yominyan.lookup.Direction
 import io.github.kraxen72.yominyan.lookup.ResultsActions
 import io.github.kraxen72.yominyan.lookup.ResultsView
 import io.github.kraxen72.yominyan.search.HistoryActions
@@ -223,8 +225,10 @@ private fun SearchTab(
     onOpenDictionaries: () -> Unit,
 ) {
     val history by app.history.entries.collectAsStateWithLifecycle()
+    val dictionaries by app.dictionaries.dictionaries.collectAsStateWithLifecycle()
+    val directions = remember(dictionaries) { Direction.availableIn(dictionaries.orEmpty()) }
 
-    SearchScreen(sentQuery, history, historyActions) { request, openQuery ->
+    SearchScreen(directions, sentQuery, history, historyActions) { request, openQuery ->
         ResultsView(
             page = app.resultsPage,
             request = request,

@@ -1,5 +1,6 @@
 package io.github.kraxen72.yominyan.dictionary
 
+import androidx.sqlite.execSQL
 import io.github.kraxen72.yominyan.Config
 import io.github.kraxen72.yominyan.DictionaryZip
 import io.github.kraxen72.yominyan.DictionaryZip.Companion.senses
@@ -124,10 +125,43 @@ class DictionaryImportTest {
     }
 
     @Test
-    fun `skips kanji banks and media`() {
-        val zip = DictionaryZip.russianSlovak().file("kanji_bank_1.json", "[[]]").file("kanji_meta_bank_1.json", "not even json").file("img/a.png", "")
+    fun `stores kanji and their frequencies`() {
+        val dictionary = import(DictionaryZip.japaneseEnglish(), Languages("ja", "en"))
 
-        assertEquals(7, import(zip).termCount)
+        assertEquals(listOf(2L, 0L, 1L, 1L), dictionary.run { listOf(termCount, frequencyCount, kanjiCount, kanjiFrequencyCount) })
+        val kanji = repository.readFile(dictionary.id) { it.findKanji("""["犬","猫"]""") }!!.single()
+        assertEquals(1, kanji.index)
+        assertEquals(listOf("猫", "ビョウ", "ねこ", "jouyou"), kanji.row.run { listOf(character, onyomi, kunyomi, tags) })
+        assertEquals("""["cat"]""" to """{"strokes":"11"}""", kanji.row.meaningsJson to kanji.row.statsJson)
+        val meta = repository.readFile(dictionary.id) { it.findKanjiMeta("""["猫"]""") }!!.single().row
+        assertEquals("freq" to "1702", meta.mode to meta.dataJson)
+    }
+
+    @Test
+    fun `keeps the dictionaries of a library from before kanji were counted`() = runBlocking {
+        val library = File(folder.root, "old.db")
+        openDatabase(library).use { connection ->
+            connection.execSQL(
+                """
+                CREATE TABLE dictionaries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL UNIQUE, revision TEXT NOT NULL,
+                    source_language TEXT NOT NULL, target_language TEXT NOT NULL, position INTEGER NOT NULL, enabled INTEGER NOT NULL,
+                    term_count INTEGER NOT NULL, frequency_count INTEGER NOT NULL, styles TEXT NOT NULL, index_json TEXT NOT NULL,
+                    imported_at INTEGER NOT NULL
+                )
+                """,
+            )
+            connection.execSQL("INSERT INTO dictionaries VALUES (4, 'Old', '1', 'ru', 'sk', 0, 1, 7, 1, '', '{}', 0)")
+        }
+
+        val loaded = DictionaryRepository(LibraryDatabase(library), directory, scope).load().single()
+
+        assertEquals(listOf(4L, 7L, 1L, 0L, 0L), loaded.run { listOf(id, termCount, frequencyCount, kanjiCount, kanjiFrequencyCount) })
+    }
+
+    @Test
+    fun `skips media`() {
+        assertEquals(7, import(DictionaryZip.russianSlovak().file("img/a.png", "")).termCount)
     }
 
     @Test

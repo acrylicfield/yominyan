@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {before, describe, it} from 'node:test';
 import {options} from '../build.js';
-import {FakeNativeBridge, formOf, RUSSIAN_SLOVAK, SLOVAK_RUSSIAN, senses, SK_FORMS, term, WIKTIONARY_RU_EN} from './fixtures.js';
+import {
+    CHINESE_ENGLISH, FakeNativeBridge, formOf, JAPANESE_ENGLISH, KANJI_ENGLISH, KOREAN_ENGLISH, RUSSIAN_SLOVAK, SLOVAK_RUSSIAN, senses, SK_FORMS,
+    term, WIKTIONARY_RU_EN,
+} from './fixtures.js';
 
 const ALL_DICTIONARIES = [RUSSIAN_SLOVAK, WIKTIONARY_RU_EN, SLOVAK_RUSSIAN, SK_FORMS];
 
@@ -160,6 +163,111 @@ describe('lookup to Russian', () => {
         await page.lookup('kniha');
 
         assert.equal(page.document.querySelector('#definition-matches details').open, true);
+    });
+});
+
+describe('lookup from Japanese, Chinese and Korean', () => {
+    const EAST_ASIAN_DICTIONARIES = [JAPANESE_ENGLISH, KANJI_ENGLISH, CHINESE_ENGLISH, KOREAN_ENGLISH];
+
+    it('shows the dictionary form with its inflections and furigana when a Japanese verb is inflected', async () => {
+        const page = openPage(EAST_ASIAN_DICTIONARIES);
+
+        await page.lookup('食べませんでした。');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['食べる', '食']);
+        assert.deepEqual(page.texts('.entry:first-child .headword-term rt'), ['た']);
+        assert.deepEqual(page.texts('.entry:first-child .inflection'), ['-ます', 'negative', '-た']);
+    });
+
+    for (const [text, headword] of [['ねこ', '猫'], ['ネコ', '猫'], ['ｺｰﾋｰ', 'コーヒー'], ['neko', '猫']]) {
+        it(`finds ${headword} when the text is ${text}`, async () => {
+            const page = openPage([JAPANESE_ENGLISH]);
+
+            await page.lookup(text);
+
+            assert.deepEqual(page.headwords('dictionary-entries'), [headword]);
+        });
+    }
+
+    it('shows the pitch accent', async () => {
+        const page = openPage([JAPANESE_ENGLISH]);
+
+        await page.lookup('猫');
+
+        assert.equal(page.document.querySelector('.pronunciation-downstep-notation-number')?.textContent, '1');
+    });
+
+    it('finds a Japanese word by an English definition, without the syllable the text starts with', async () => {
+        const page = openPage([JAPANESE_ENGLISH]);
+        await page.lookup('university');
+        const byDefinition = page.headwords('definition-matches');
+
+        await page.lookup('dog');
+
+        assert.deepEqual(byDefinition, ['大学']);
+        // "do" is ど
+        assert.deepEqual(page.headwords('dictionary-entries'), []);
+    });
+
+    it('scans letters of a Latin text as Japanese when that direction is chosen', async () => {
+        const page = openPage([JAPANESE_ENGLISH]);
+
+        await page.lookup('nekoda', 'fromJapanese');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['猫']);
+    });
+
+    it('shows Japanese and Chinese entries for a text that can be either', async () => {
+        const page = openPage(EAST_ASIAN_DICTIONARIES);
+
+        await page.lookup('大学');
+        const either = page.texts('.definition-item .gloss-content');
+        await page.lookup('大学で');
+        const withKana = page.texts('.definition-item .gloss-content');
+        await page.lookup('大学', 'fromChinese');
+
+        assert.deepEqual(either, ['university', 'college']);
+        assert.deepEqual(withKana, ['university']);
+        assert.deepEqual(page.texts('.definition-item .gloss-content'), ['college']);
+    });
+
+    it('finds the dictionary form of an inflected Korean verb', async () => {
+        const page = openPage(EAST_ASIAN_DICTIONARIES);
+
+        await page.lookup('읽었어요');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['읽다']);
+    });
+
+    it('shows the entry of a kanji dictionary below the words when the text is one character', async () => {
+        const page = openPage(EAST_ASIAN_DICTIONARIES);
+
+        await page.lookup('猫');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['猫']);
+        assert.deepEqual(page.texts('.kanji-glyph'), ['猫']);
+        assert.deepEqual(page.texts('.kanji-gloss-content'), ['cat']);
+        assert.deepEqual(page.texts('.kanji-reading'), ['ビョウ', 'ねこ']);
+        assert.deepEqual(page.texts('.kanji-statistics .kanji-info-table-item-value'), ['11']);
+        assert.equal(page.texts('.kanji-entry .frequency-value-list')[0], '1702');
+    });
+
+    it('describes the characters when no dictionary has the word', async () => {
+        const page = openPage([KANJI_ENGLISH]);
+
+        await page.lookup('食猫');
+
+        assert.deepEqual(page.texts('.kanji-glyph'), ['食', '猫']);
+        assert.equal(page.document.getElementById('no-results').hidden, true);
+    });
+
+    it('looks up a character of a headword when it is tapped', async () => {
+        const page = openPage(EAST_ASIAN_DICTIONARIES);
+        await page.lookup('食べる');
+
+        page.document.querySelector('.headword-kanji-link').click();
+
+        assert.deepEqual(page.native.openedQueries, ['食']);
     });
 });
 

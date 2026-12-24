@@ -2,6 +2,7 @@
 // submodule, plus the glue in src/. Run it with `npm run build`; Gradle does so before each build.
 import {build, context} from 'esbuild';
 import {cp, mkdir, rm} from 'node:fs/promises';
+import {basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -13,9 +14,10 @@ const yomitanPaths = {
     name: 'yomitan-paths',
     setup({onResolve}) {
         onResolve({filter: /^\/images\//}, ({path}) => ({path: yomitan + path}));
-        // a 10 MB kanji font that only kanji entries use
+        // a 10 MB font with the stroke order of kanji; the phone's font replaces it
         onResolve({filter: /^\/data\/fonts\//}, ({path}) => ({path, external: true}));
-        onResolve({filter: /\/lib\/(hangul-js|kanji-processor)\.js$/}, () => ({path: root('src/shims/cjk-libraries.js')}));
+        // Yomitan's build creates ext/lib from dev/lib
+        onResolve({filter: /\/lib\/(hangul-js|kanji-processor)\.js$/}, ({path}) => ({path: `${yomitan}/../dev/lib/${basename(path)}`}));
         onResolve({filter: /\/fetch-utilities\.js$/}, () => ({path: root('src/shims/fetch-utilities.js')}));
     },
 };
@@ -29,6 +31,8 @@ export const options = {
     // features newer than this are rewritten, so the page also runs in the WebView of older phones
     target: 'chrome100',
     alias: {'yomitan': yomitan},
+    // the libraries that files in dev/lib import
+    nodePaths: [root('node_modules')],
     loader: {'.html': 'text', '.svg': 'dataurl'},
     plugins: [yomitanPaths],
     legalComments: 'none',

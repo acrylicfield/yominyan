@@ -33,8 +33,18 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
     /** A row found for the item at [index] of a query; [matchedReading] when its reading matched. */
     class Match<T>(val index: Int, val row: T, val matchedReading: Boolean = false)
 
-    /** A `term_meta_bank` row: a word's frequency, pitch or pronunciation. */
-    class TermMeta(val expression: String, val mode: String, val dataJson: String)
+    /** A `term_meta_bank` or `kanji_meta_bank` row: the frequency, pitch or pronunciation of [text]. */
+    class Meta(val text: String, val mode: String, val dataJson: String)
+
+    /** A `kanji_bank` row, which describes a single Chinese character. */
+    class Kanji(
+        val character: String,
+        val onyomi: String,
+        val kunyomi: String,
+        val tags: String,
+        val meaningsJson: String,
+        val statsJson: String,
+    )
 
     class Tag(val name: String, val category: String, val order: Long, val notes: String, val score: Long)
 
@@ -70,10 +80,24 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
         ids.joinToString(",", "[", "]"),
     ) { it.readTerm(0) }
 
-    fun findTermMeta(textsJson: String): List<Match<TermMeta>> = select(
+    fun findTermMeta(textsJson: String): List<Match<Meta>> = select(
         "SELECT q.key, m.expression, m.mode, m.data FROM json_each(?) q CROSS JOIN term_meta m ON m.expression = q.value",
         textsJson,
-    ) { Match(it.getInt(0), TermMeta(it.getText(1), it.getText(2), it.getText(3))) }
+    ) { Match(it.getInt(0), it.readMeta(1)) }
+
+    /** Finds the entries of single characters. Files from before Yominyan 0.2 have no table for them. */
+    fun findKanji(charactersJson: String): List<Match<Kanji>> = select(
+        """
+        SELECT q.key, k.character, k.onyomi, k.kunyomi, k.tags, k.meanings, k.stats
+        FROM json_each(?) q CROSS JOIN kanji k ON k.character = q.value
+        """,
+        charactersJson,
+    ) { Match(it.getInt(0), Kanji(it.getText(1), it.getText(2), it.getText(3), it.getText(4), it.getText(5), it.getText(6))) }
+
+    fun findKanjiMeta(charactersJson: String): List<Match<Meta>> = select(
+        "SELECT q.key, m.character, m.mode, m.data FROM json_each(?) q CROSS JOIN kanji_meta m ON m.character = q.value",
+        charactersJson,
+    ) { Match(it.getInt(0), it.readMeta(1)) }
 
     fun findTag(name: String): Tag? = select(
         "SELECT name, category, sort_order, notes, score FROM tags WHERE name = ?",
@@ -120,6 +144,8 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
             glossaryJson = getText(column + 8),
         )
 
+        private fun SQLiteStatement.readMeta(column: Int) = Meta(getText(column), getText(column + 1), getText(column + 2))
+
         fun open(file: File): DictionaryFile {
             val connection = openDatabase(file)
             connection.execSQL("PRAGMA query_only = 1")
@@ -156,6 +182,12 @@ internal class DictionaryFileWriter(file: File) : Closeable {
         private set
 
     var frequencyCount = 0L
+        private set
+
+    var kanjiCount = 0L
+        private set
+
+    var kanjiFrequencyCount = 0L
         private set
 
     /**
@@ -199,10 +231,27 @@ internal class DictionaryFileWriter(file: File) : Closeable {
         insertText.step()
     }
 
-    fun writeTermMeta(rows: List<DictionaryFile.TermMeta>) = connection.transaction {
+    fun writeTermMeta(rows: List<DictionaryFile.Meta>) = connection.transaction {
         for (meta in rows) {
-            connection.execute("INSERT INTO term_meta (expression, mode, data) VALUES (?, ?, ?)", meta.expression, meta.mode, meta.dataJson)
+            connection.execute("INSERT INTO term_meta (expression, mode, data) VALUES (?, ?, ?)", meta.text, meta.mode, meta.dataJson)
             if (meta.mode == "freq") frequencyCount++
+        }
+    }
+
+    fun writeKanji(rows: List<DictionaryFile.Kanji>) = connection.transaction {
+        for (kanji in rows) {
+            connection.execute(
+                "INSERT INTO kanji (character, onyomi, kunyomi, tags, meanings, stats) VALUES (?, ?, ?, ?, ?, ?)",
+                kanji.character, kanji.onyomi, kanji.kunyomi, kanji.tags, kanji.meaningsJson, kanji.statsJson,
+            )
+            kanjiCount++
+        }
+    }
+
+    fun writeKanjiMeta(rows: List<DictionaryFile.Meta>) = connection.transaction {
+        for (meta in rows) {
+            connection.execute("INSERT INTO kanji_meta (character, mode, data) VALUES (?, ?, ?)", meta.text, meta.mode, meta.dataJson)
+            if (meta.mode == "freq") kanjiFrequencyCount++
         }
     }
 
@@ -247,6 +296,18 @@ internal class DictionaryFileWriter(file: File) : Closeable {
             """,
             "CREATE TABLE term_meta (id INTEGER PRIMARY KEY, expression TEXT NOT NULL, mode TEXT NOT NULL, data TEXT NOT NULL)",
             """
+            CREATE TABLE kanji (
+                id INTEGER PRIMARY KEY,
+                character TEXT NOT NULL,
+                onyomi TEXT NOT NULL,
+                kunyomi TEXT NOT NULL,
+                tags TEXT NOT NULL,
+                meanings TEXT NOT NULL, -- JSON, as in the kanji bank
+                stats TEXT NOT NULL -- JSON, as in the kanji bank
+            )
+            """,
+            "CREATE TABLE kanji_meta (id INTEGER PRIMARY KEY, character TEXT NOT NULL, mode TEXT NOT NULL, data TEXT NOT NULL)",
+            """
             CREATE TABLE tags (
                 name TEXT PRIMARY KEY, category TEXT NOT NULL, sort_order INTEGER NOT NULL, notes TEXT NOT NULL, score INTEGER NOT NULL
             ) WITHOUT ROWID
@@ -264,6 +325,8 @@ internal class DictionaryFileWriter(file: File) : Closeable {
             "CREATE INDEX terms_reading ON terms (reading) WHERE reading IS NOT NULL",
             "CREATE INDEX terms_sequence ON terms (sequence) WHERE is_form_of = 0",
             "CREATE INDEX term_meta_expression ON term_meta (expression)",
+            "CREATE INDEX kanji_character ON kanji (character)",
+            "CREATE INDEX kanji_meta_character ON kanji_meta (character)",
         )
     }
 }

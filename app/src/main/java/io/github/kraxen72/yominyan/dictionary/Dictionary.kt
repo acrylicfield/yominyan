@@ -8,6 +8,8 @@ import kotlinx.serialization.json.Json
  * An imported dictionary.
  *
  * @property frequencyCount how many word frequencies it has; Yomitan shows them next to each frequency
+ * @property kanjiCount how many single Chinese characters it describes
+ * @property kanjiFrequencyCount how many frequencies of such characters it has
  * @property styles the dictionary's `styles.css`; empty when it has none
  * @property indexJson its `index.json`, which Yomitan's code shows parts of
  */
@@ -20,6 +22,8 @@ data class Dictionary(
     val enabled: Boolean,
     val termCount: Long,
     val frequencyCount: Long = 0,
+    val kanjiCount: Long = 0,
+    val kanjiFrequencyCount: Long = 0,
     val styles: String = "",
     val indexJson: String = "{}",
 )

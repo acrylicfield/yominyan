@@ -106,6 +106,23 @@ class DictionaryQueriesTest {
     }
 
     @Test
+    fun `returns kanji and their frequencies, only from dictionaries that have some`() {
+        import(DictionaryZip.russianSlovak(), DictionaryZip.japaneseEnglish())
+        val request = """{"terms":["食","猫"],"dictionaries":["Test ru-sk","Test ja-en"]}"""
+
+        val kanji = parse(queries.findKanjiBulk(request)).single()
+        val meta = parse(queries.findKanjiMetaBulk(request)).single()
+
+        assertEquals(
+            setOf("index", "character", "onyomi", "kunyomi", "tags", "dictionary", "definitions", "stats"),
+            kanji.keys().asSequence().toSet(),
+        )
+        assertEquals(1 to "猫", kanji.getInt("index") to kanji.getString("character"))
+        assertEquals("11", kanji.getJSONObject("stats").getString("strokes"))
+        assertEquals(listOf(1, "猫", "freq", 1702), meta.run { listOf(getInt("index"), getString("character"), getString("mode"), getInt("data")) })
+    }
+
+    @Test
     fun `describes dictionaries with their index, styles and counts`() = runBlocking {
         import(DictionaryZip.russianSlovak(), DictionaryZip.russianEnglish())
         repository.setEnabled(repository.load().first().id, false)

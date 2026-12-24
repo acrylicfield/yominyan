@@ -74,6 +74,55 @@ export const SK_FORMS = {
     terms: [formOf('knihami', 'kniha', ['ins', 'pl'])],
 };
 
+export const JAPANESE_ENGLISH = {
+    title: 'ja-en',
+    revision: '1',
+    sourceLanguage: 'ja',
+    targetLanguage: 'en',
+    terms: [
+        term('食べる', ['to eat'], {reading: 'たべる', rules: 'v1'}),
+        term('食', ['food'], {reading: 'しょく'}),
+        term('猫', ['cat'], {reading: 'ねこ'}),
+        term('ど', ['degree']),
+        term('コーヒー', ['coffee']),
+        term('大学', ['university'], {reading: 'だいがく'}),
+    ],
+    termMeta: [{term: '猫', mode: 'pitch', data: {reading: 'ねこ', pitches: [{position: 1}]}}],
+};
+
+export const KANJI_ENGLISH = {
+    title: 'KANJIDIC',
+    revision: '1',
+    sourceLanguage: 'ja',
+    targetLanguage: 'en',
+    terms: [],
+    kanji: [
+        {character: '猫', onyomi: 'ビョウ', kunyomi: 'ねこ', tags: 'jouyou', definitions: ['cat'], stats: {strokes: '11'}},
+        {character: '食', onyomi: 'ショク ジキ', kunyomi: 'く.う た.べる', tags: 'jouyou', definitions: ['eat', 'food'], stats: {strokes: '9'}},
+    ],
+    kanjiMeta: [{character: '猫', mode: 'freq', data: 1702}],
+    tags: [
+        {name: 'jouyou', category: 'frequent', order: 0, notes: 'in common use', score: 0},
+        {name: 'strokes', category: 'misc', order: 0, notes: 'Stroke count', score: 0},
+    ],
+};
+
+export const CHINESE_ENGLISH = {
+    title: 'zh-en',
+    revision: '1',
+    sourceLanguage: 'zh',
+    targetLanguage: 'en',
+    terms: [term('大学', ['college'], {reading: 'dàxué'}), term('学', ['to learn'], {reading: 'xué'})],
+};
+
+export const KOREAN_ENGLISH = {
+    title: 'ko-en',
+    revision: '1',
+    sourceLanguage: 'ko',
+    targetLanguage: 'en',
+    terms: [term('읽다', ['to read'], {rules: 'v'}), term('책', ['book'])],
+};
+
 /**
  * An in-memory stand-in for the app side of the bridge (ResultsBridge.kt). Its reverse search
  * finds rows that contain a form as a substring, in database order; ranking is Kotlin's job.
@@ -96,6 +145,8 @@ export class FakeNativeBridge {
         this.findTermMetaBulk = this._respond('findTermMetaBulk', ({terms, dictionaries}) => this._select(dictionaries)
             .flatMap(({title, termMeta = []}) => termMeta.map((meta) => ({...meta, dictionary: title, index: terms.indexOf(meta.term)})))
             .filter(({index}) => index >= 0));
+        this.findKanjiBulk = this._respond('findKanjiBulk', (request) => this._findByCharacter('kanji', request));
+        this.findKanjiMetaBulk = this._respond('findKanjiMetaBulk', (request) => this._findByCharacter('kanjiMeta', request));
         this.findTagMetaBulk = this._respond('findTagMetaBulk', ({items}) => items.flatMap(({query, dictionary}, index) => {
             const tag = this._select([dictionary]).flatMap(({tags = []}) => tags).find(({name}) => name === query);
             return tag ? [{index, dictionary, ...tag}] : [];
@@ -111,9 +162,15 @@ export class FakeNativeBridge {
     getCustomCss() { return this.customCss; }
 
     getDictionaryInfo() {
-        return JSON.stringify(this.dictionaries.map(({title, revision, styles, terms, termMeta = []}) => (
-            {title, revision, styles, counts: {terms: {total: terms.length}, termMeta: {freq: termMeta.length}}}
-        )));
+        return JSON.stringify(this.dictionaries.map(({title, revision, styles, terms, termMeta = [], kanji = [], kanjiMeta = []}) => {
+            const counts = {
+                terms: {total: terms.length},
+                termMeta: {freq: termMeta.length},
+                kanji: {total: kanji.length},
+                kanjiMeta: {freq: kanjiMeta.length},
+            };
+            return {title, revision, styles, counts};
+        }));
     }
 
     getEnabledDictionaries() { return JSON.stringify(this.dictionaries.map(({title, sourceLanguage, targetLanguage}) => ({title, sourceLanguage, targetLanguage}))); }
@@ -135,6 +192,12 @@ export class FakeNativeBridge {
 
     _select(titles) {
         return this.dictionaries.filter(({title}) => titles.includes(title));
+    }
+
+    _findByCharacter(kind, {terms, dictionaries}) {
+        return this._select(dictionaries)
+            .flatMap((dictionary) => (dictionary[kind] ?? []).map((row) => ({...row, dictionary: dictionary.title, index: terms.indexOf(row.character)})))
+            .filter(({index}) => index >= 0);
     }
 
     _findTerms(terms, titles) {

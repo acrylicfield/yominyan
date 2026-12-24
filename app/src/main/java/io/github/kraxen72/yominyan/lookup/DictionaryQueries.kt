@@ -81,15 +81,27 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
         val termsJson = search.terms.toJsonArray()
         return rows {
             for (dictionary in select(search.dictionaries)) {
-                for (match in read(dictionary) { findTermMeta(termsJson) }) {
-                    addRow {
-                        append("\"index\":").append(match.index)
-                        appendText("term", match.row.expression)
-                        appendText("mode", match.row.mode)
-                        appendText("dictionary", dictionary.title)
-                        append(",\"data\":").append(match.row.dataJson)
-                    }
-                }
+                for (match in read(dictionary) { findTermMeta(termsJson) }) addMeta(dictionary, "term", match)
+            }
+        }
+    }
+
+    fun findKanjiBulk(request: String): String {
+        val search = json.decodeFromString<TermsRequest>(request)
+        val charactersJson = search.terms.toJsonArray()
+        return rows {
+            for (dictionary in select(search.dictionaries).filter { it.kanjiCount > 0 }) {
+                for (match in read(dictionary) { findKanji(charactersJson) }) addKanji(dictionary, match)
+            }
+        }
+    }
+
+    fun findKanjiMetaBulk(request: String): String {
+        val search = json.decodeFromString<TermsRequest>(request)
+        val charactersJson = search.terms.toJsonArray()
+        return rows {
+            for (dictionary in select(search.dictionaries).filter { it.kanjiFrequencyCount > 0 }) {
+                for (match in read(dictionary) { findKanjiMeta(charactersJson) }) addMeta(dictionary, "character", match)
             }
         }
     }
@@ -140,6 +152,8 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
                 putJsonObject("counts") {
                     putJsonObject("terms") { put("total", dictionary.termCount) }
                     putJsonObject("termMeta") { put("freq", dictionary.frequencyCount) }
+                    putJsonObject("kanji") { put("total", dictionary.kanjiCount) }
+                    putJsonObject("kanjiMeta") { put("freq", dictionary.kanjiFrequencyCount) }
                 }
             },
         )
@@ -198,6 +212,26 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
             appendText("rules", term.rules)
             appendText("dictionary", dictionary.title)
             append(",\"definitions\":").append(term.glossaryJson)
+        }
+
+        /** @param textKey the name under which Yomitan expects the described word or character */
+        fun addMeta(dictionary: Dictionary, textKey: String, match: DictionaryFile.Match<DictionaryFile.Meta>) = addRow {
+            append("\"index\":").append(match.index)
+            appendText(textKey, match.row.text)
+            appendText("mode", match.row.mode)
+            appendText("dictionary", dictionary.title)
+            append(",\"data\":").append(match.row.dataJson)
+        }
+
+        fun addKanji(dictionary: Dictionary, match: DictionaryFile.Match<DictionaryFile.Kanji>) = addRow {
+            append("\"index\":").append(match.index)
+            appendText("character", match.row.character)
+            appendText("onyomi", match.row.onyomi)
+            appendText("kunyomi", match.row.kunyomi)
+            appendText("tags", match.row.tags)
+            appendText("dictionary", dictionary.title)
+            append(",\"definitions\":").append(match.row.meaningsJson)
+            append(",\"stats\":").append(match.row.statsJson)
         }
 
         fun StringBuilder.appendText(key: String, value: String) {

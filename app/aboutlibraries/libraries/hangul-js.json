@@ -1,0 +1,7 @@
+{
+  "uniqueId": "npm:hangul-js",
+  "name": "Hangul.js",
+  "artifactVersion": "0.2.6",
+  "website": "https://github.com/e-/Hangul.js",
+  "licenses": ["MIT"]
+}

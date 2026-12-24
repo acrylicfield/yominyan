@@ -52,18 +52,18 @@ export class ResultsPage {
     }
 
     /** @param {import('./lookup.js').LookupResults} results */
-    async show({headwords, definitionMatches, searchedForms, hasDictionaries}) {
+    async show({headwords, characters, definitionMatches, searchedForms, hasDictionaries}) {
         const token = {};
         this._token = token;
         this._clear();
 
-        const isEmpty = headwords.length === 0 && definitionMatches.length === 0;
+        const isEmpty = headwords.length + characters.length + definitionMatches.length === 0;
         getElement('no-results').hidden = !(isEmpty && hasDictionaries);
         getElement('no-dictionaries').hidden = hasDictionaries;
         getElement('found-in-definitions').hidden = definitionMatches.length === 0;
 
         const entries = [
-            ...headwords.map((result) => ({...result, container: getElement('dictionary-entries'), forms: null})),
+            ...[...headwords, ...characters].map((result) => ({...result, container: getElement('dictionary-entries'), forms: null})),
             ...definitionMatches.map((result) => ({...result, container: getElement('definition-matches'), forms: searchedForms})),
         ];
         for (const [i, {entry, language, container, forms}] of entries.entries()) {
@@ -87,7 +87,9 @@ export class ResultsPage {
 
     _createEntry(entry, language) {
         this._generator.updateLanguage(language);
-        const node = this._generator.createTermEntry(entry, this._dictionaryInfo);
+        const node = entry.type === 'kanji' ?
+            this._generator.createKanjiEntry(entry, this._dictionaryInfo) :
+            this._generator.createTermEntry(entry, this._dictionaryInfo);
 
         for (const label of node.querySelectorAll('.tag-label')) {
             label.addEventListener('click', () => {
@@ -96,6 +98,9 @@ export class ResultsPage {
         }
         for (const inflection of node.querySelectorAll('.inflection[title]')) {
             inflection.addEventListener('click', () => { this._notify(inflection.title); });
+        }
+        for (const character of node.querySelectorAll('.headword-kanji-link')) {
+            character.addEventListener('click', () => { this._bridge.openQuery(character.textContent); });
         }
         return node;
     }

@@ -19,12 +19,21 @@ class LibraryDatabase(file: File, private val dispatcher: CoroutineDispatcher = 
         openDatabase(file).apply {
             execSQL("PRAGMA journal_mode = WAL")
             SCHEMA.forEach(::execSQL)
+            addKanjiCounts()
         }
     }
 
     /** Runs [block] with the connection, off the main thread and one caller at a time. */
     suspend fun <T> access(block: (SQLiteConnection) -> T): T = withContext(dispatcher) {
         mutex.withLock { block(connection) }
+    }
+
+    /** Adds the columns that databases from before Yominyan 0.2 lack. */
+    private fun SQLiteConnection.addKanjiCounts() {
+        val columns = query("SELECT name FROM pragma_table_info('dictionaries')") { it.getText(0) }
+        for (column in listOf("kanji_count", "kanji_frequency_count") - columns.toSet()) {
+            execSQL("ALTER TABLE dictionaries ADD COLUMN $column INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     private companion object {
@@ -40,6 +49,8 @@ class LibraryDatabase(file: File, private val dispatcher: CoroutineDispatcher = 
                 enabled INTEGER NOT NULL,
                 term_count INTEGER NOT NULL,
                 frequency_count INTEGER NOT NULL,
+                kanji_count INTEGER NOT NULL DEFAULT 0,
+                kanji_frequency_count INTEGER NOT NULL DEFAULT 0,
                 styles TEXT NOT NULL,
                 index_json TEXT NOT NULL,
                 imported_at INTEGER NOT NULL

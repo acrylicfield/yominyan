@@ -1,0 +1,7 @@
+{
+  "uniqueId": "npm:kanji-processor",
+  "name": "kanji-processor",
+  "artifactVersion": "1.0.2",
+  "website": "https://www.npmjs.com/package/kanji-processor",
+  "licenses": ["MIT"]
+}

@@ -68,11 +68,29 @@ export class DictionaryDatabase {
         return this._bridge.getDictionaryInfo();
     }
 
-    /** @returns {Promise<[]>} */
-    async findKanjiBulk() { return []; }
+    /**
+     * @param {string[]} characters
+     * @param {{keys(): Iterable<string>}} dictionaries
+     * @returns {Promise<import('dictionary-database').KanjiEntry[]>}
+     */
+    async findKanjiBulk(characters, dictionaries) {
+        const rows = this._query('findKanjiBulk', {terms: characters, dictionaries: [...dictionaries.keys()]});
+        return rows.map((row) => ({
+            ...row,
+            onyomi: splitField(row.onyomi),
+            kunyomi: splitField(row.kunyomi),
+            tags: splitField(row.tags),
+        }));
+    }
 
-    /** @returns {Promise<[]>} */
-    async findKanjiMetaBulk() { return []; }
+    /**
+     * @param {string[]} characters
+     * @param {{keys(): Iterable<string>}} dictionaries
+     * @returns {Promise<import('dictionary-database').KanjiMeta[]>}
+     */
+    async findKanjiMetaBulk(characters, dictionaries) {
+        return this._query('findKanjiMetaBulk', {terms: characters, dictionaries: [...dictionaries.keys()]});
+    }
 
     _query(method, request) {
         const {items = request.terms} = request;

@@ -19,7 +19,15 @@ import androidx.compose.ui.unit.dp
 import io.github.kraxen72.yominyan.R
 
 /** The languages Yominyan looks up, as in web/src/languages.js. */
-private val OFFERED_LANGUAGES = listOf("ru" to R.string.language_ru, "sk" to R.string.language_sk, "en" to R.string.language_en)
+private val OFFERED_LANGUAGES = listOf(
+    "ru" to R.string.language_ru,
+    "sk" to R.string.language_sk,
+    "en" to R.string.language_en,
+    "ja" to R.string.language_ja,
+    "zh" to R.string.language_zh,
+    "yue" to R.string.language_yue,
+    "ko" to R.string.language_ko,
+)
 
 private val LANGUAGE_CODE = Regex("[a-z]{2,3}")
 

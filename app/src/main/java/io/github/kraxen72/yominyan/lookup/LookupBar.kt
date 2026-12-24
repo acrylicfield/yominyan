@@ -36,6 +36,7 @@ import io.github.kraxen72.yominyan.R
 /**
  * The search field with the direction chip, for the app and the popup.
  *
+ * @param directions the directions the chip steps through; without a choice there is no chip
  * @param onSearch runs when the user presses Search on the keyboard
  * @param trailing buttons after the chip
  */
@@ -44,6 +45,7 @@ fun LookupBar(
     text: TextFieldValue,
     onTextChange: (TextFieldValue) -> Unit,
     onSearch: () -> Unit,
+    directions: List<Direction>,
     direction: Direction,
     onDirectionChange: (Direction) -> Unit,
     modifier: Modifier = Modifier,
@@ -56,7 +58,7 @@ fun LookupBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SearchField(text, onTextChange, onSearch, fieldColor, Modifier.weight(1f))
-        DirectionChip(direction, onDirectionChange)
+        if (directions.size > 1) DirectionChip(directions, direction, onDirectionChange)
         trailing()
     }
 }
@@ -112,12 +114,14 @@ private fun SearchField(
 
 /** Shows the direction and steps to the next one on a tap; highlighted while the user overrides it. */
 @Composable
-private fun DirectionChip(direction: Direction, onChange: (Direction) -> Unit) {
+private fun DirectionChip(directions: List<Direction>, direction: Direction, onChange: (Direction) -> Unit) {
+    // starts over after the last direction, or when the current one lost its dictionaries
+    val next = directions.getOrElse(directions.indexOf(direction) + 1) { directions.first() }
     val label = stringResource(direction.label)
     val description = stringResource(R.string.direction_description, label)
     FilterChip(
         selected = direction != Direction.Auto,
-        onClick = { onChange(direction.next()) },
+        onClick = { onChange(next) },
         label = { Text(label) },
         modifier = Modifier.semantics { contentDescription = description },
     )

@@ -1,5 +1,6 @@
 package io.github.kraxen72.yominyan.dictionary
 
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -182,9 +183,26 @@ private fun DictionaryRow(
 @Composable
 private fun dictionarySummary(dictionary: Dictionary): String {
     val languages = stringResource(R.string.dictionary_languages, dictionary.sourceLanguage, dictionary.targetLanguage)
-    val quantity = dictionary.termCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-    val terms = pluralStringResource(R.plurals.dictionary_terms, quantity, NumberFormat.getIntegerInstance().format(dictionary.termCount))
-    return listOf(languages, terms, dictionary.revision).filter { it.isNotEmpty() }.joinToString(" · ")
+    return listOf(languages, dictionarySize(dictionary), dictionary.revision).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+/** Counts the entries, or the frequencies in a dictionary that has nothing else. */
+@Composable
+internal fun dictionarySize(dictionary: Dictionary): String {
+    val kanji = stringResource(R.string.dictionary_kanji, NumberFormat.getIntegerInstance().format(dictionary.kanjiCount))
+    val frequencies = dictionary.frequencyCount + dictionary.kanjiFrequencyCount
+    return when {
+        dictionary.termCount > 0 && dictionary.kanjiCount > 0 -> "${pluralCount(R.plurals.dictionary_terms, dictionary.termCount)} · $kanji"
+        dictionary.kanjiCount > 0 -> kanji
+        dictionary.termCount == 0L && frequencies > 0 -> pluralCount(R.plurals.dictionary_frequencies, frequencies)
+        else -> pluralCount(R.plurals.dictionary_terms, dictionary.termCount)
+    }
+}
+
+@Composable
+private fun pluralCount(@PluralsRes text: Int, count: Long): String {
+    val quantity = count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    return pluralStringResource(text, quantity, NumberFormat.getIntegerInstance().format(count))
 }
 
 @Composable

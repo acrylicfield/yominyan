@@ -79,6 +79,8 @@ class DictionaryRepository(
                 enabled = true,
                 termCount = summary.termCount,
                 frequencyCount = summary.frequencyCount,
+                kanjiCount = summary.kanjiCount,
+                kanjiFrequencyCount = summary.kanjiFrequencyCount,
                 styles = styles,
                 indexJson = index.json,
             )
@@ -123,11 +125,13 @@ class DictionaryRepository(
         execute(
             """
             INSERT INTO dictionaries
-                (title, revision, source_language, target_language, position, enabled, term_count, frequency_count, styles, index_json, imported_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (title, revision, source_language, target_language, position, enabled, term_count, frequency_count,
+                kanji_count, kanji_frequency_count, styles, index_json, imported_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            dictionary.title, dictionary.revision, dictionary.sourceLanguage, dictionary.targetLanguage, position,
-            dictionary.enabled, dictionary.termCount, dictionary.frequencyCount, dictionary.styles, dictionary.indexJson, clock.millis(),
+            dictionary.title, dictionary.revision, dictionary.sourceLanguage, dictionary.targetLanguage, position, dictionary.enabled,
+            dictionary.termCount, dictionary.frequencyCount, dictionary.kanjiCount, dictionary.kanjiFrequencyCount,
+            dictionary.styles, dictionary.indexJson, clock.millis(),
         )
         return query("SELECT last_insert_rowid()") { it.getLong(0) }.single()
     }
@@ -160,7 +164,8 @@ class DictionaryRepository(
         val loaded = database.access { connection ->
             connection.query(
                 """
-                SELECT id, title, revision, source_language, target_language, enabled, term_count, frequency_count, styles, index_json
+                SELECT id, title, revision, source_language, target_language, enabled, term_count, frequency_count,
+                    kanji_count, kanji_frequency_count, styles, index_json
                 FROM dictionaries ORDER BY position, id
                 """,
             ) {
@@ -173,8 +178,10 @@ class DictionaryRepository(
                     enabled = it.getLong(5) == 1L,
                     termCount = it.getLong(6),
                     frequencyCount = it.getLong(7),
-                    styles = it.getText(8),
-                    indexJson = it.getText(9),
+                    kanjiCount = it.getLong(8),
+                    kanjiFrequencyCount = it.getLong(9),
+                    styles = it.getText(10),
+                    indexJson = it.getText(11),
                 )
             }
         }

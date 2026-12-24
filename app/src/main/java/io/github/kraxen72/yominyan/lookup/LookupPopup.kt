@@ -57,6 +57,7 @@ import io.github.kraxen72.yominyan.ui.catEars
 @Composable
 fun LookupPopup(
     selection: String,
+    directions: List<Direction>,
     settings: Settings,
     page: ResultsPage,
     onSearch: (String) -> Unit,
@@ -65,7 +66,7 @@ fun LookupPopup(
     onClosed: () -> Unit,
 ) {
     val content = @Composable { background: Color ->
-        PopupContent(selection, settings, page, background, onSearch, onOpenInApp, onOpenDictionaries)
+        PopupContent(selection, directions, settings, page, background, onSearch, onOpenInApp, onOpenDictionaries)
     }
     when (settings.popup) {
         PopupMode.BottomSheet -> SheetPopup(onClosed, content)
@@ -145,6 +146,7 @@ private fun CardPopup(onClosed: () -> Unit, content: @Composable (background: Co
 @Composable
 private fun PopupContent(
     selection: String,
+    directions: List<Direction>,
     settings: Settings,
     page: ResultsPage,
     background: Color,
@@ -168,6 +170,7 @@ private fun PopupContent(
             text = text,
             onTextChange = { text = it },
             onSearch = { search(text.text.trim()) },
+            directions = directions,
             direction = direction,
             onDirectionChange = { direction = it },
             modifier = Modifier.padding(start = 12.dp, end = 4.dp, bottom = 4.dp),

@@ -17,9 +17,10 @@ class DictionaryZip(private val title: String, private val source: String?, priv
         vararg definitions: String,
         reading: String = "",
         definitionTags: String = "",
+        rules: String = "",
         sequence: Int = 0,
     ) = apply {
-        terms += """["$expression","$reading","$definitionTags","",0,[${definitions.joinToString(",")}],$sequence,""]"""
+        terms += """["$expression","$reading","$definitionTags","$rules",0,[${definitions.joinToString(",")}],$sequence,""]"""
     }
 
     /** Adds an entry that says [form] is a form of [lemma]. */
@@ -84,6 +85,16 @@ class DictionaryZip(private val title: String, private val source: String?, priv
             .term("книга", senses("book"), reading = "кни́га")
             .term("читать", senses("to read"), reading = "чита́ть")
             .formOf("книгами", "книга", "instrumental plural")
+
+        fun japaneseEnglish() = DictionaryZip("Test ja-en", "ja", "en")
+            .term("猫", "\"cat\"", reading = "ねこ")
+            .term("食べる", "\"to eat\"", reading = "たべる", rules = "v1")
+            .file("term_meta_bank_1.json", """[["猫","pitch",{"reading":"ねこ","pitches":[{"position":1}]}]]""")
+            .file("kanji_bank_1.json", """[["猫","ビョウ","ねこ","jouyou",["cat"],{"strokes":"11"}]]""")
+            .file("kanji_meta_bank_1.json", """[["猫","freq",1702]]""")
+            .file("tag_bank_1.json", """[["strokes","misc",0,"Stroke count",0]]""")
+
+        fun koreanEnglish() = DictionaryZip("Test ko-en", "ko", "en").term("읽다", "\"to read\"", rules = "v")
 
         fun slovakRussian() = DictionaryZip("Test sk-ru", "sk", "ru")
             .term("kniha", senses("кни́га"), definitionTags = "ž")

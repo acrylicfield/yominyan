@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kraxen72.yominyan.MainActivity
@@ -29,6 +30,8 @@ class LookupActivity : ComponentActivity() {
         val app = yominyan
         setContent {
             val settings by app.settings.settings.collectAsStateWithLifecycle()
+            val dictionaries by app.dictionaries.dictionaries.collectAsStateWithLifecycle()
+            val directions = remember(dictionaries) { Direction.availableIn(dictionaries.orEmpty()) }
             // they are read when the app starts, so this waits a few milliseconds at most
             val loaded = settings ?: return@setContent
 
@@ -36,6 +39,7 @@ class LookupActivity : ComponentActivity() {
             YominyanTheme(loaded) {
                 LookupPopup(
                     selection = selection,
+                    directions = directions,
                     settings = loaded,
                     page = app.resultsPage,
                     onSearch = { query -> app.scope.launch { app.history.add(query) } },
