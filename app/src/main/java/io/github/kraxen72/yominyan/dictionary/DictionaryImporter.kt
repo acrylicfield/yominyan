@@ -2,6 +2,7 @@ package io.github.kraxen72.yominyan.dictionary
 
 import android.util.JsonReader
 import android.util.JsonToken
+import android.util.Log
 import io.github.kraxen72.yominyan.Config
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -39,13 +40,12 @@ sealed class ImportException(message: String, cause: Throwable? = null) : Except
     class Damaged(val part: String, cause: Throwable) : ImportException("Cannot read $part: ${cause.message}", cause)
 }
 
-/** What an import did, for the log and for tests. */
+/** How many entries an import wrote. */
 data class ImportSummary(
     val termCount: Long,
     val frequencyCount: Long,
     val kanjiCount: Long,
     val kanjiFrequencyCount: Long,
-    val skippedFiles: Int,
 )
 
 /** A Yomitan dictionary zip. */
@@ -82,6 +82,8 @@ class DictionaryArchive(private val file: File) {
      */
     suspend fun importInto(target: File, sourceLanguage: String, onProgress: (Float) -> Unit): ImportSummary = open { zip ->
         val (banks, otherFiles) = zip.entries().asSequence().filterNot { it.isDirectory }.partition { BANK_NAME.matches(it.name) }
+        val skippedCount = otherFiles.count { it.name !in DESCRIPTION_FILES }
+        if (skippedCount > 0) Log.i("DictionaryImporter", "Skipping $skippedCount media and other files")
         val progress = ProgressCounter(banks.sumOf { it.size }.coerceAtLeast(1), onProgress)
 
         DictionaryFileWriter(target).use { writer ->
@@ -100,7 +102,6 @@ class DictionaryArchive(private val file: File) {
                 frequencyCount = writer.frequencyCount,
                 kanjiCount = writer.kanjiCount,
                 kanjiFrequencyCount = writer.kanjiFrequencyCount,
-                skippedFiles = otherFiles.count { it.name !in DESCRIPTION_FILES },
             )
         }
     }
@@ -120,6 +121,8 @@ class DictionaryArchive(private val file: File) {
     private companion object {
         /** `term_bank_1.json` and so on. */
         val BANK_NAME = Regex("""(term|term_meta|kanji|kanji_meta|tag)_bank_\d+\.json""")
+
+        /** Files that the import reads before the banks. */
         val DESCRIPTION_FILES = setOf("index.json", "styles.css")
     }
 }
