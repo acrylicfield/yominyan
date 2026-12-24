@@ -25,6 +25,9 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     private class TermsRequest(val terms: List<String>, val dictionaries: List<String>)
 
     @Serializable
+    private class KnownHeadwordsRequest(val terms: List<String>, val dictionaries: List<String>, val inReadings: Boolean)
+
+    @Serializable
     private class TermWithReading(val term: String, val reading: String)
 
     @Serializable
@@ -126,18 +129,27 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     }
 
     /** Returns which of the terms are headwords, and in how many of the dictionaries. */
-    fun findKnownHeadwords(request: String): String = countKnown(request) { terms ->
-        findKnownHeadwords(terms).map { DictionaryFile.Word(it, entryCount = 1) }
+    fun findKnownHeadwords(request: String): String {
+        val search = json.decodeFromString<KnownHeadwordsRequest>(request)
+        return countKnown(search.terms, search.dictionaries) { terms ->
+            findKnownHeadwords(terms, search.inReadings).map { DictionaryFile.Word(it, entryCount = 1) }
+        }
     }
 
     /** Returns which of the words occur in definitions, and in how many entries. */
-    fun findKnownWords(request: String): String = countKnown(request, DictionaryFile::findKnownWords)
-
-    private fun countKnown(request: String, find: DictionaryFile.(termsJson: String) -> List<DictionaryFile.Word>): String {
+    fun findKnownWords(request: String): String {
         val search = json.decodeFromString<TermsRequest>(request)
-        val termsJson = search.terms.toJsonArray()
+        return countKnown(search.terms, search.dictionaries, DictionaryFile::findKnownWords)
+    }
+
+    private fun countKnown(
+        terms: List<String>,
+        dictionaries: List<String>,
+        find: DictionaryFile.(termsJson: String) -> List<DictionaryFile.Word>,
+    ): String {
+        val termsJson = terms.toJsonArray()
         val counts = LinkedHashMap<String, Long>()
-        for ((_, words) in readEach(select(search.dictionaries)) { find(termsJson) }) {
+        for ((_, words) in readEach(select(dictionaries)) { find(termsJson) }) {
             for (word in words) counts.merge(word.text, word.entryCount, Long::plus)
         }
         return rows {

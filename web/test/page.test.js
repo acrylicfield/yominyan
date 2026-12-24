@@ -339,6 +339,15 @@ describe('misread words', () => {
         assert.deepEqual(page.headwords('dictionary-entries'), ['カメラ', '力']);
     });
 
+    it('finds a misread Japanese word in kana whose headword is written in kanji', async () => {
+        const page = openPage([{...JAPANESE_ENGLISH, terms: [term('切手', ['stamp'], {reading: 'きって'})]}]);
+
+        await page.lookup('きつて');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['切手']);
+        assert.deepEqual(page.texts('#similar-word-list a'), ['きって']);
+    });
+
     it('leaves a text alone that matches exactly', async () => {
         const page = openPage();
 

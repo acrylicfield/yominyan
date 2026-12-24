@@ -140,7 +140,7 @@ export class Lookup {
 
             const guesses = guessWords(query, language.misreadings);
             const terms = [...guesses.keys()].filter((word) => guesses.get(word) <= maxCost);
-            const known = terms.length > 0 ? this._bridge.query('findKnownHeadwords', {terms, dictionaries}) : [];
+            const known = terms.length > 0 ? this._bridge.query('findKnownHeadwords', {terms, dictionaries, inReadings: language.hasKanaReadings ?? false}) : [];
 
             for (const word of selectBest(known, guesses)) {
                 const entries = await this._findHeadwords(word, [language]);

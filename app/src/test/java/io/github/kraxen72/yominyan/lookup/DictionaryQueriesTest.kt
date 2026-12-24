@@ -211,11 +211,22 @@ class DictionaryQueriesTest {
         val dictionaries = """["Test ru-sk","Test ru-en"]"""
         fun known(json: String) = parse(json).associate { it.getString("term") to it.getLong("count") }
 
-        val headwords = known(queries.findKnownHeadwords("""{"terms":["кннга","книга","книгами"],"dictionaries":$dictionaries}"""))
+        val headwords = known(queries.findKnownHeadwords("""{"terms":["кннга","книга","книгами"],"dictionaries":$dictionaries,"inReadings":false}"""))
         val words = known(queries.findKnownWords("""{"terms":["knina","kniha","jedlicka","book"],"dictionaries":$dictionaries}"""))
 
         assertEquals(mapOf("книга" to 2L, "книгами" to 1L), headwords)
         assertEquals(mapOf("kniha" to 3L, "jedlicka" to 1L, "book" to 1L), words)
+    }
+
+    @Test
+    fun `finds known readings only when asked to`() {
+        import(DictionaryZip("Test ja-en", "ja", "en").term("切手", senses("stamp"), reading = "きって"))
+        fun known(inReadings: Boolean) =
+            parse(queries.findKnownHeadwords("""{"terms":["きって","切手"],"dictionaries":["Test ja-en"],"inReadings":$inReadings}"""))
+                .map { it.getString("term") }
+
+        assertEquals(listOf("きって", "切手"), known(inReadings = true))
+        assertEquals(listOf("切手"), known(inReadings = false))
     }
 
     @Test

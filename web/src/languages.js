@@ -15,6 +15,8 @@ const HAN = /\p{Script=Han}/u;
  * @property {'word'|'letter'} scanning where Yomitan may cut the text to find shorter matches
  * @property {boolean} [isRomanized] whether text in Latin letters may also be a word of the language
  * @property {boolean} [hasCharacterEntries] whether dictionaries describe its single characters
+ * @property {boolean} [hasKanaReadings] whether words can also be written the way they are read, as
+ *   "切手" and "きって"
  * @property {object} [transforms] finds base forms to search in definitions
  * @property {import('./misreadings.js').Misreadings} [misreadings] how its words are misread; without
  *   it, only exact matches are found
@@ -48,6 +50,7 @@ export const LANGUAGES = [
         scanning: 'letter',
         isRomanized: true,
         hasCharacterEntries: true,
+        hasKanaReadings: true,
         misreadings: MISREADINGS.ja,
     },
     {code: 'zh', yomitanId: 'zh', direction: 'fromChinese', script: HAN, scanning: 'letter', hasCharacterEntries: true},

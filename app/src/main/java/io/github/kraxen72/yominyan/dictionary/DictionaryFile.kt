@@ -67,10 +67,15 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
         textsJson,
     ) { Match(it.getInt(0), it.readTerm(2), matchedReading = it.getInt(1) == 1) }
 
-    /** Returns those of [termsJson], a JSON array of strings, that are headwords. */
-    fun findKnownHeadwords(termsJson: String): List<String> = select(
-        "SELECT q.value FROM json_each(?) q WHERE EXISTS (SELECT 1 FROM terms t WHERE t.expression = q.value)",
+    /** Returns those of [termsJson], a JSON array of strings, that are headwords, or readings of headwords if [inReadings]. */
+    fun findKnownHeadwords(termsJson: String, inReadings: Boolean): List<String> = select(
+        """
+        SELECT q.value FROM json_each(?1) q
+        WHERE EXISTS (SELECT 1 FROM terms t WHERE t.expression = q.value)
+            OR (?2 AND EXISTS (SELECT 1 FROM terms t WHERE t.reading = q.value))
+        """,
         termsJson,
+        inReadings,
     ) { it.getText(0) }
 
     /** Returns those of [wordsJson] that occur in definitions; they must be lowercase and without diacritics. */

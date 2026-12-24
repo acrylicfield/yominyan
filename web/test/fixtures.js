@@ -151,8 +151,8 @@ export class FakeNativeBridge {
             const tag = this._select([dictionary]).flatMap(({tags = []}) => tags).find(({name}) => name === query);
             return tag ? [{index, dictionary, ...tag}] : [];
         }));
-        this.findKnownHeadwords = this._respond('findKnownHeadwords', ({terms, dictionaries}) => count(terms, this._select(dictionaries)
-            .map((dictionary) => new Set(dictionary.terms.map(({expression}) => expression)))));
+        this.findKnownHeadwords = this._respond('findKnownHeadwords', ({terms, dictionaries, inReadings}) => count(terms, this._select(dictionaries)
+            .map((dictionary) => new Set(dictionary.terms.flatMap(({expression, reading}) => (inReadings ? [expression, reading] : [expression]))))));
         this.findKnownWords = this._respond('findKnownWords', ({terms, dictionaries}) => count(terms, this._select(dictionaries)
             .flatMap((dictionary) => dictionary.terms.map(({definitions}) => new Set(getWords(definitions))))));
         this.reverseSearch = this._respond('reverseSearch', ({forms, dictionaries}) => this._select(dictionaries)
