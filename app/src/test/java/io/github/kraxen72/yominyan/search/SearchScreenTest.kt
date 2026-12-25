@@ -211,6 +211,22 @@ class SearchScreenTest {
     }
 
     @Test
+    fun `keeps a swiped-away word that is looked up again`() {
+        history = listOf(HistoryEntry("kniha", Instant.ofEpochMilli(1)))
+        advance(500)
+        composeRule.onNodeWithText("kniha").performTouchInput { swipeLeft() }
+        advance(1_000)
+        val afterSwipe = history.size
+
+        history = listOf(HistoryEntry("kniha", Instant.ofEpochMilli(2)))
+        advance(1_000)
+
+        assertEquals(0, afterSwipe)
+        assertEquals(1, history.size)
+        composeRule.onNodeWithText("kniha").assertIsDisplayed()
+    }
+
+    @Test
     fun `looks up a link inside the results`() {
         field.performTextInput("kniha")
         field.performImeAction()

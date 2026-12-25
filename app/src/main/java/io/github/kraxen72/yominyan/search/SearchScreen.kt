@@ -168,7 +168,8 @@ private fun HistoryList(history: List<HistoryEntry>, onOpen: (String) -> Unit, o
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
-        itemsIndexed(history, key = { _, entry -> entry.query }) { index, entry ->
+        // a deleted word that is looked up again is a new row, or it would still count as swiped away
+        itemsIndexed(history, key = { _, entry -> "${entry.query} ${entry.lastUsedAt.toEpochMilli()}" }) { index, entry ->
             HistoryRow(
                 entry = entry,
                 shapes = ListItemDefaults.segmentedShapes(index, history.size),
