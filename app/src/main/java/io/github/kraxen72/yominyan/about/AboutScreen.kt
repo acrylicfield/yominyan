@@ -82,6 +82,7 @@ private val LICENSE_FILES = mapOf(
     "Apache-2.0" to "Apache-2.0.txt",
     "GPL-3.0-or-later" to OWN_LICENSE_FILE,
     "BSD-3-Clause" to "BSD-3-Clause-protobuf.txt",
+    "ISC" to "ISC-lucide.txt",
     // the notices of the libraries from web/package.json
     "MIT" to "MIT-web-libraries.txt",
 )

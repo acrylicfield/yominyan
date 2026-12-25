@@ -111,7 +111,7 @@ kotlin {
 aboutLibraries {
     // license texts come from licenses/, so the build needs no network
     offlineMode = true
-    // code Gradle does not know about: Yomitan, the libraries in web/package.json and Material Symbols
+    // code Gradle does not know about: Yomitan, the libraries in web/package.json, and the icons
     collect { configPath = file("aboutlibraries") }
     export {
         excludeFields.addAll("developers", "funding", "description", "scm", "organization")
@@ -122,6 +122,7 @@ aboutLibraries {
         allowedLicenses.addAll("Apache-2.0", "GPL-3.0-or-later")
         allowedLicensesMap = mapOf(
             "BSD-3-Clause" to listOf("androidx.datastore:datastore-preferences-external-protobuf"),
+            "ISC" to listOf("lucide:lucide"),
             "MIT" to listOf("npm:hangul-js", "npm:kanji-processor"),
         )
     }

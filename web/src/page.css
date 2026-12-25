@@ -31,11 +31,45 @@ body {
     display: none;
 }
 
-/* the audio button is large enough for a finger */
+/* the audio button: a small grey box like the W and K link buttons of the restyled wty dictionaries.
+   The transparent padding around the box makes it large enough for a finger. */
 .actions {
-    --action-button-size: 1.5em;
-    --action-button-padding: 0.6em;
-    margin: -0.4em -0.6em 0 0;
+    --action-button-size: 1.7em;
+    --action-button-padding: 0.5em;
+    margin: -0.4em -0.5em 0 0;
+}
+.action-icon[data-icon=play-audio] {
+    --button-fill: rgba(128, 128, 128, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.3rem;
+    color: var(--text-color-light3);
+    background: var(--button-fill);
+}
+/* the exact grey of the W and K buttons; WebViews older than Chromium 111 keep the one above */
+@supports (color: color-mix(in srgb, red, blue)) {
+    .action-icon[data-icon=play-audio] {
+        --button-fill: color-mix(in srgb, color-mix(in srgb, var(--text-color) 50%, #888) 12%, transparent);
+    }
+}
+.action-icon[data-icon=play-audio]::before {
+    content: '';
+    width: 1.1em;
+    height: 1.1em;
+    background-color: currentColor;
+    mask: url('./volume-2.svg') center / contain no-repeat;
+}
+/* pressing or focusing the button darkens the box, without its padding */
+.action-button[data-action=play-audio]:focus-visible,
+.action-button[data-action=play-audio]:active:not(:disabled) {
+    background-color: transparent;
+}
+.action-button[data-action=play-audio]:focus-visible .action-icon {
+    background: var(--action-button-hover-color);
+}
+.action-button[data-action=play-audio]:active:not(:disabled) .action-icon {
+    background: var(--action-button-active-color);
 }
 
 /* the "current entry" marker follows Yomitan's keyboard navigation */
