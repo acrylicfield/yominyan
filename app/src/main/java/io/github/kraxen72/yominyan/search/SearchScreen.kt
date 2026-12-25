@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.kraxen72.yominyan.Config
 import io.github.kraxen72.yominyan.R
@@ -166,7 +168,8 @@ fun ClearHistoryDialog(onClear: () -> Unit, onDismiss: () -> Unit) {
 private fun HistoryList(history: List<HistoryEntry>, onOpen: (String) -> Unit, onDelete: (String) -> Unit) {
     val focus = LocalFocusManager.current
     LazyColumn(
-        Modifier.fillMaxSize(),
+        // the results need no room for the keyboard, because a touch on them closes it
+        Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
@@ -211,7 +214,7 @@ private fun HistoryRow(entry: HistoryEntry, shapes: ListItemShapes, onOpen: () -
             colors = segmentColors(),
             trailingContent = { Text(relativeTime(entry)) },
         ) {
-            Text(entry.query, maxLines = 1)
+            Text(entry.query.replace('\n', ' '), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
