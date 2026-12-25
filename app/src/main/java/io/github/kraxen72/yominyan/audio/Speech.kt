@@ -3,9 +3,11 @@ package io.github.kraxen72.yominyan.audio
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import io.github.kraxen72.yominyan.Config
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
@@ -27,12 +29,23 @@ class Speech(private val context: Context) {
      */
     suspend fun speak(request: SpeechRequest): Boolean = mutex.withLock {
         val engine = engine ?: start()?.also { engine = it } ?: return false
-        if (engine.setLanguage(Locale.forLanguageTag(request.voice)) < TextToSpeech.LANG_AVAILABLE) return false
+        if (engine.setLanguage(Locale.forLanguageTag(request.voice)) < TextToSpeech.LANG_AVAILABLE) {
+            // an engine that was updated or closed refuses every language, so the next tap starts a new one
+            stop()
+            return false
+        }
 
         val started = CompletableDeferred<Boolean>()
         engine.setOnUtteranceProgressListener(StartListener(started))
         val isQueued = engine.speak(request.text, TextToSpeech.QUEUE_FLUSH, null, "word") == TextToSpeech.SUCCESS
-        isQueued && started.await()
+        val isHeard = isQueued && withTimeoutOrNull(Config.SPEECH_TIMEOUT_MS) { started.await() } == true
+        if (!isHeard) stop()
+        isHeard
+    }
+
+    private fun stop() {
+        engine?.shutdown()
+        engine = null
     }
 
     private suspend fun start(): TextToSpeech? {

@@ -37,6 +37,9 @@ object Config {
     /** How long a server that has recordings may take to answer. */
     const val AUDIO_TIMEOUT_MS = 5_000
 
+    /** How long the phone's text-to-speech may take to start reading a word. */
+    const val SPEECH_TIMEOUT_MS = 10_000L
+
     // Results
 
     /** Font sizes the user can choose for results, in CSS pixels; Yomitan's own is 14. */
