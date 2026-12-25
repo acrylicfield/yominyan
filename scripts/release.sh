@@ -74,7 +74,7 @@ edit_notes() {
 }
 
 build() {
-	[[ -f keystore.properties ]] || die "keystore.properties is missing, so the APK would be unsigned (see README, Releases)"
+	[[ -f keystore.properties ]] || die "keystore.properties is missing, so the APK would be unsigned (see docs/development.md)"
 	./gradlew assembleRelease
 }
 

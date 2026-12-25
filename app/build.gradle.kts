@@ -13,7 +13,7 @@ plugins {
 val appVersion: String = Properties().apply { rootProject.file("version.properties").reader().use(::load) }
     .getProperty("version")
 
-// release signing; keystore.properties is not in git (see README, Releases)
+// release signing; keystore.properties is not in git (see docs/development.md)
 val keystore: Properties? = rootProject.file("keystore.properties").takeIf { it.exists() }
     ?.let { file -> Properties().apply { file.reader().use(::load) } }
 

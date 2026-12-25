@@ -244,7 +244,7 @@ Yomitan has no Russian or Slovak deinflection rules. Inflection is therefore sup
   - For every lexeme, emit one entry per **distinct form ≠ lemma**, with tags mapped from OpenCorpora grammemes to short English labels (e.g. `ins`, `pl`, `past`, `masc`).
     - Merge forms that map to the same lemma.
     - Also emit stress-less and ё→е variants only if Yomitan's preprocessors wouldn't already cover them (they do, so normally don't).
-  - Flag `--only-lemmas-in a.zip b.zip …` restricts output to lemmas present in the given dictionaries. This keeps the output small. It's the recommended mode; document it in the README.
+  - Flag `--only-lemmas-in a.zip b.zip …` restricts output to lemmas present in the given dictionaries. This keeps the output small. It's the recommended mode; document it in `docs/forms-dictionaries.md`.
   - Output: `ru-forms.zip` with `index.json` (`title: "Yominyan ru forms"`, `sourceLanguage: ru`, `targetLanguage: ru`, revision = date) and term banks of ≤10k entries each.
 - **`make_sk_forms.py`** (phase 5)
   - Research and choose a source with a compatible licence, then document the choice. Candidates:
@@ -262,7 +262,8 @@ web/                     esbuild project → app/src/main/assets/web/
 third_party/yomitan/     git submodule (pinned)
 tools/forms/             Python generators (uv or plain venv, requirements.txt)
 scripts/sync-yomitan.sh
-README.md                build, install, forms generation, attribution
+README.md                install, first steps, development commands
+docs/                    user guide, forms generation, development
 LICENSE                  GPL-3.0
 ```
 - Kotlin 2.x, AGP latest stable, Compose BOM latest stable. Coroutines for DB and import. No DI framework needed; manual wiring is fine.
