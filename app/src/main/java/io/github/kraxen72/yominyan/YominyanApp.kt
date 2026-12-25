@@ -99,8 +99,13 @@ fun YominyanApp(
     settingsActions: SettingsActions,
 ) {
     var page by rememberSaveable(stateSaver = Page.saver) { mutableStateOf(null) }
-    // what another app or the popup asks for is on a tab
-    LaunchedEffect(tab, sentQuery) { page = null }
+    // what another app or the popup asks for is on a tab; a page that is only restored stays open
+    val target = "${tab.name} ${sentQuery?.id}"
+    var shownTarget by rememberSaveable { mutableStateOf(target) }
+    LaunchedEffect(target) {
+        if (target != shownTarget) page = null
+        shownTarget = target
+    }
 
     val questions by app.imports.questions.collectAsStateWithLifecycle()
     val tabStates = rememberSaveableStateHolder()

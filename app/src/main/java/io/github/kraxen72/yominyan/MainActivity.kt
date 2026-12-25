@@ -58,9 +58,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        savedInstanceState?.getString(TAB)?.let { tab = Tab.valueOf(it) }
-        // a recreated activity still has the intent it already handled
-        if (savedInstanceState == null) handle(intent)
+        if (savedInstanceState == null) {
+            handle(intent)
+        } else {
+            // a recreated activity still has the intent it already handled
+            restore(savedInstanceState)
+        }
 
         setContent {
             val settings by app.settings.settings.collectAsStateWithLifecycle()
@@ -88,6 +91,16 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(TAB, tab.name)
+        sentQuery?.let {
+            outState.putString(QUERY, it.text)
+            outState.putInt(QUERY_ID, it.id)
+        }
+    }
+
+    private fun restore(state: Bundle) {
+        state.getString(TAB)?.let { tab = Tab.valueOf(it) }
+        // the next query needs another id than this one, which the search screen has already shown
+        state.getString(QUERY)?.let { sentQuery = SentQuery(it, state.getInt(QUERY_ID)) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -194,6 +207,7 @@ class MainActivity : ComponentActivity() {
         private const val ACTION_SEARCH = "io.github.kraxen72.yominyan.SEARCH"
         private const val ACTION_DICTIONARIES = "io.github.kraxen72.yominyan.DICTIONARIES"
         private const val QUERY = "query"
+        private const val QUERY_ID = "query-id"
         private const val TAB = "tab"
         private const val SETTINGS_MIME_TYPE = "application/json"
 
