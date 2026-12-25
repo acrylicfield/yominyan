@@ -90,9 +90,13 @@ body {
     padding: 0.05em 0.45em;
     border-radius: 0.3em;
     color: var(--text-color-light2);
-    /* the fallback is for WebViews older than Chromium 111 */
     background-color: rgba(128, 128, 128, 0.15);
-    background-color: color-mix(in srgb, var(--text-color) 8%, transparent);
+}
+/* WebViews older than Chromium 111 keep the grey above */
+@supports (color: color-mix(in srgb, red, blue)) {
+    .inflection-rule-chain {
+        background-color: color-mix(in srgb, var(--text-color) 8%, transparent);
+    }
 }
 .inflection-source-icon {
     display: none;
