@@ -100,7 +100,6 @@ download_header() {
 
 > [!WARNING]
 > **Install blocked?** Temporarily turn off Google Play Protect (Play Store › profile icon › Play Protect › ⚙), then turn it back on after installing.
-> Also remove any previous device admin app, such as AppBlock.
 
 EOF
 }

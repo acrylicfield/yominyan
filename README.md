@@ -11,7 +11,6 @@ Lookups work offline. Yominyan goes online when you tap an entry's speaker, to f
 
 > [!WARNING]
 > **Install blocked?** Temporarily turn off Google Play Protect (Play Store › profile icon › Play Protect › ⚙), then turn it back on after installing.
-> Also remove any previous device admin app, such as AppBlock.
 
 <img src="docs/screenshots.webp" alt="Yominyan's screens: a word selected in a book with its definitions in a bottom sheet; the same lookup in a floating card; a search for a Slovak word, with matches in Russian entries below; the list of dictionaries">
 
