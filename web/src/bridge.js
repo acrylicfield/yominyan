@@ -8,6 +8,9 @@ export class Bridge {
      */
     constructor(native) {
         this._native = native;
+        /** what waits for the answers to `_request`, by the number of the request */
+        this._pending = new Map();
+        this._requestCount = 0;
     }
 
     /**
@@ -75,5 +78,42 @@ export class Bridge {
     /** @param {string} message */
     log(message) {
         this._native.log(message);
+    }
+
+    /**
+     * Sends a request over the network, which the page itself cannot reach.
+     *
+     * @param {{url: string, method: string, contentType: ?string, body: ?string}} request
+     * @returns {Promise<?{url: string, status: number, contentType: ?string, body: string}>} the answer with
+     *   its address after redirects and its body in Base64; null without a connection
+     */
+    fetch(request) {
+        return this._request('fetch', request);
+    }
+
+    /**
+     * Reads the text aloud with the phone's text-to-speech.
+     *
+     * @param {string} text
+     * @param {string} voice the language to read it in, as a BCP 47 tag
+     * @returns {Promise<boolean>} false when the phone has no voice for the language
+     */
+    speak(text, voice) {
+        return this._request('speak', {text, voice});
+    }
+
+    /** Takes the app's answer to a `fetch` or `speak`. */
+    finishRequest(id, result) {
+        this._pending.get(id)?.(result);
+        this._pending.delete(id);
+    }
+
+    /** Asks for something that takes longer, so the page goes on until `finishRequest`. */
+    _request(method, request) {
+        const id = ++this._requestCount;
+        return new Promise((resolve) => {
+            this._pending.set(id, resolve);
+            this._native[method](id, JSON.stringify(request));
+        });
     }
 }

@@ -17,6 +17,12 @@ class ResultsBridge(private val queries: DictionaryQueries, private val page: Pa
         fun onResultsHeight(height: Int)
         fun onOpenQuery(query: String)
         fun onOpenDictionaries()
+
+        /** Sends the [request]; the page gets the answer under the [id]. */
+        fun onFetch(id: Int, request: String)
+
+        /** Reads the text in the [request] aloud; the page gets under the [id] whether that worked. */
+        fun onSpeak(id: Int, request: String)
     }
 
     @JavascriptInterface
@@ -69,6 +75,12 @@ class ResultsBridge(private val queries: DictionaryQueries, private val page: Pa
 
     @JavascriptInterface
     fun onResultsHeight(height: Int) = page.onResultsHeight(height)
+
+    @JavascriptInterface
+    fun fetch(id: Int, request: String) = page.onFetch(id, request)
+
+    @JavascriptInterface
+    fun speak(id: Int, request: String) = page.onSpeak(id, request)
 
     @JavascriptInterface
     fun log(message: String) {

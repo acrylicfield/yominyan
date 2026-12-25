@@ -31,8 +31,17 @@ function openPage(dictionaries = ALL_DICTIONARIES, configure = () => {}) {
     const {window} = new JSDOM(html, {runScripts: 'outside-only', url: 'https://yominyan.test/', virtualConsole});
     window.scrollTo = () => {};
     window.CSS = {escape: (text) => text};
+    // jsdom has no network and plays nothing
+    window.Response = Response;
+    const played = [];
+    window.Audio = class {
+        pause() {}
+
+        async play() { played.push(this.src); }
+    };
     window.YominyanBridge = native;
     window.eval(script);
+    native.finishRequest = (id, result) => { setTimeout(() => { window.yominyan.finishRequest(id, result); }, 0); };
 
     const {document} = window;
     const texts = (selector, root = document) => [...root.querySelectorAll(selector)].map(({textContent}) => textContent);
@@ -41,6 +50,14 @@ function openPage(dictionaries = ALL_DICTIONARIES, configure = () => {}) {
         document,
         native,
         texts,
+        /** the recordings played, as data URLs */
+        played,
+        /** taps an entry's audio button and waits until it can be tapped again */
+        async playAudio(entry = 0) {
+            const button = document.querySelectorAll('.entry .actions [data-action=play-audio]')[entry];
+            button.click();
+            while (button.disabled) { await new Promise((resolve) => { setTimeout(resolve, 1); }); }
+        },
         async lookup(text, direction = 'auto') {
             await window.yominyan.lookup(text, direction);
             assert.deepEqual([...errors, ...native.errors], []);
@@ -421,6 +438,87 @@ describe('misread words', () => {
         page.document.querySelector('#similar-word-list a').click();
 
         assert.deepEqual(page.native.openedQueries, ['книга']);
+    });
+});
+
+describe('audio', () => {
+    const RECORDING = {status: 200, contentType: 'audio/mpeg', body: 'AAEC'};
+
+    /** What the dictionary of ChineseClass101 returns, as far as Yomitan reads it. */
+    const createDictionaryPage = (word) => ({
+        status: 200,
+        contentType: 'text/html; charset=UTF-8',
+        body: Buffer.from(`<div class="dc-result-row"><audio><source src="/audio/1.mp3"></audio><span class="dc-vocab">${word}</span></div>`).toString('base64'),
+    });
+
+    it('plays the recording Yomitan finds, and downloads it once', async () => {
+        const page = openPage([CHINESE_ENGLISH], (native) => {
+            native.respond = ({url, method}) => {
+                if (method === 'POST') { return {url, ...createDictionaryPage('大学')}; }
+                return url.endsWith('.mp3') ? {url, ...RECORDING} : null;
+            };
+        });
+        await page.lookup('大学');
+
+        await page.playAudio();
+        const requestCount = page.native.requests.length;
+        await page.playAudio();
+
+        assert.deepEqual(page.played, ['data:audio/mpeg;base64,AAEC', 'data:audio/mpeg;base64,AAEC']);
+        assert.deepEqual(page.native.spoken, []);
+        assert.equal(page.native.requests.length, requestCount);
+        const form = page.native.requests.find(({method}) => method === 'POST');
+        assert.equal(form.url, 'https://www.chineseclass101.com/learningcenter/reference/dictionary_post');
+        assert.equal(form.contentType, 'application/x-www-form-urlencoded');
+        assert.equal(new URLSearchParams(form.body).get('search_query'), '大学');
+        assert.equal(page.native.requests.at(-1).url, 'https://www.chineseclass101.com/audio/1.mp3');
+    });
+
+    it('lets the phone read the word when there is no recording', async () => {
+        const page = openPage([CHINESE_ENGLISH]);
+        await page.lookup('大学');
+
+        await page.playAudio();
+
+        assert.deepEqual(page.played, []);
+        assert.deepEqual(page.native.spoken, ['大学']);
+    });
+
+    it('lets the phone read the kana of a Japanese word', async () => {
+        const page = openPage([JAPANESE_ENGLISH]);
+        await page.lookup('猫');
+
+        await page.playAudio();
+
+        assert.deepEqual(page.native.spoken, ['ねこ']);
+    });
+
+    it('looks for no recording of a Slovak word, because Yomitan does not know the language', async () => {
+        const page = openPage([SLOVAK_RUSSIAN]);
+        await page.lookup('kniha');
+
+        await page.playAudio();
+
+        assert.deepEqual(page.native.requests, []);
+        assert.deepEqual(page.native.spoken, ['kniha']);
+    });
+
+    it('says so when there is neither a recording nor a voice', async () => {
+        const page = openPage([CHINESE_ENGLISH], (native) => { native.voices = []; });
+        await page.lookup('大学');
+
+        await page.playAudio();
+
+        assert.match(page.document.getElementById('content-footer').textContent, /no voice/);
+    });
+
+    it('plays only the last word when another one is tapped before the first is found', async () => {
+        const page = openPage([CHINESE_ENGLISH]);
+        await page.lookup('大学');
+
+        await Promise.all([page.playAudio(0), page.lookup('学').then(() => page.playAudio(0))]);
+
+        assert.deepEqual(page.native.spoken, ['学']);
     });
 });
 

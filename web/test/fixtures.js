@@ -138,6 +138,13 @@ export class FakeNativeBridge {
         this.heights = [];
         this.errors = [];
 
+        /** answers the page's requests; a test can replace it. Returns null without a connection. */
+        this.respond = () => null;
+        /** voices the phone has */
+        this.voices = ['zh-CN', 'ja', 'sk'];
+        this.requests = [];
+        this.spoken = [];
+
         // the page calls these detached from the object's class, like the methods Android injects
         this.findTermsBulk = this._respond('findTermsBulk', ({terms, dictionaries}) => this._findTerms(terms, dictionaries));
         this.findTermsExactBulk = this._respond('findTermsExactBulk', () => []);
@@ -186,6 +193,18 @@ export class FakeNativeBridge {
     onResultsHeight(height) { this.heights.push(height); }
 
     log(message) { this.errors.push(message); }
+
+    fetch(id, request) {
+        this.requests.push(JSON.parse(request));
+        this.finishRequest(id, this.respond(this.requests.at(-1)));
+    }
+
+    speak(id, request) {
+        const {text, voice} = JSON.parse(request);
+        const hasVoice = this.voices.includes(voice);
+        if (hasVoice) { this.spoken.push(text); }
+        this.finishRequest(id, hasVoice);
+    }
 
     _respond(method, handler) {
         return (request) => {

@@ -41,6 +41,11 @@ window.yominyan = {
         }).catch(report);
     },
 
+    /** Answers a request that the page made through the bridge. */
+    finishRequest(id, result) {
+        bridge.finishRequest(id, result);
+    },
+
     /** Reads the theme and the background color again. */
     refreshAppearance() {
         page.refreshAppearance();

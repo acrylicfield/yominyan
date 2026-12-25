@@ -2,9 +2,11 @@
 
 /** Shrinks each headword that is wider than the entry until it fits on one line. */
 export function fitHeadwords(entry) {
-    const available = getContentWidth(entry);
+    const contentWidth = getContentWidth(entry);
     // a page that is not on the screen has no width to fit into
-    if (available <= 0) { return; }
+    if (contentWidth <= 0) { return; }
+    // the audio button is to the right of the headword
+    const available = contentWidth - (entry.querySelector('.actions')?.getBoundingClientRect().width ?? 0);
     for (const term of entry.querySelectorAll('.headword-term')) {
         // measured at the stylesheet's size, also when fitted to another width before
         term.style.fontSize = '';

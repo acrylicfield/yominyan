@@ -15,6 +15,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import io.github.kraxen72.yominyan.audio.HttpRequest
+import io.github.kraxen72.yominyan.audio.Speech
+import io.github.kraxen72.yominyan.audio.SpeechRequest
 import io.github.kraxen72.yominyan.dictionary.DictionaryRepository
 import io.github.kraxen72.yominyan.dictionary.appendJsonString
 import io.github.kraxen72.yominyan.settings.Settings
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -56,6 +60,7 @@ class ResultsPage(
 
     private val application = context.applicationContext
     private val queries = DictionaryQueries(dictionaries)
+    private val speech = Speech(application)
 
     private var webView: ResultsWebView? = null
     private var container: ViewGroup? = null
@@ -177,6 +182,10 @@ class ResultsPage(
         view.settings.javaScriptEnabled = true
         view.settings.allowFileAccess = false
         view.settings.allowContentAccess = false
+        // the styles of a dictionary must not load anything; recordings come through the bridge
+        view.settings.blockNetworkLoads = true
+        // a recording plays when it has arrived, which can be long after the tap
+        view.settings.mediaPlaybackRequiresUserGesture = false
         view.setBackgroundColor(Color.TRANSPARENT)
         view.webViewClient = Client()
         view.addJavascriptInterface(ResultsBridge(queries, BridgePage()), ResultsBridge.NAME)
@@ -247,6 +256,23 @@ class ResultsPage(
 
         override fun onOpenDictionaries() {
             mainScope.launch { host?.onOpenDictionaries() }
+        }
+
+        override fun onFetch(id: Int, request: String) = answer(id) {
+            Json.encodeToString(Json.decodeFromString<HttpRequest>(request).send())
+        }
+
+        override fun onSpeak(id: Int, request: String) = answer(id) {
+            Json.encodeToString(speech.speak(Json.decodeFromString<SpeechRequest>(request)))
+        }
+
+        private fun answer(id: Int, createAnswer: suspend () -> String) {
+            mainScope.launch {
+                val asking = webView
+                val answerJson = createAnswer()
+                // the page that asked may be gone, and the new one counts its requests from the start
+                if (webView === asking) run("finishRequest($id,$answerJson)")
+            }
         }
     }
 

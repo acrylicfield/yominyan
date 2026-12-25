@@ -2,7 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Yominyan never requests INTERNET: everything it shows comes from imported files -->
+    <!-- recordings of words; everything else comes from imported files -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- text-to-speech, for words without a recording -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <!-- importing a large dictionary goes on when the user leaves the app -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

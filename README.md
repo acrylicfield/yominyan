@@ -5,7 +5,7 @@
 An offline Android dictionary for [Yomitan](https://github.com/yomidevs/yomitan) dictionaries.
 Select a word in another app, pick **Yominyan** from the selection menu, and a popup shows its definitions the way Yomitan does on a computer.
 
-Yominyan works without network access and does not request the `INTERNET` permission.
+Lookups work offline. Yominyan goes online only when you tap an entry's speaker, to find a [recording of the word](#listening-to-words).
 
 <p align="center"><a href="https://github.com/acrylicfield/yominyan/releases/latest"><img src="docs/download-apk.svg" alt="Download APK" height="76"></a></p>
 
@@ -37,6 +37,19 @@ If nothing matches exactly, Yominyan shows similar words. This helps with text f
 To show the popup at the top of the screen, choose **Settings › Popup › Floating card**.
 
 Some words list many inflections, such as "genitive singular". Turn on **Settings › Results › Compact inflections** to fit a long list into two rows that scroll sideways.
+
+### Listening to words
+
+Tap the speaker of an entry to hear the word. Yominyan looks for a recording where Yomitan does by default:
+
+| Language | Sources |
+| --- | --- |
+| Japanese | JapanesePod101, Jisho |
+| Other languages Yomitan knows | Lingua Libre and Wiktionary recordings on Wikimedia Commons, and LanguagePod101 for the languages it teaches |
+
+These sites receive the word you tapped. Without a recording or a connection, the phone's text-to-speech reads the word. It needs a voice for the language, which you can install in the phone's text-to-speech settings.
+
+A character with several readings, such as 行 (xíng or háng), can sound like another reading than the entry's, because outside Japanese the search uses only the word.
 
 ### Yominyan is missing from the selection menu
 
@@ -137,7 +150,7 @@ Keep a backup of the key, and uninstall a debug build before you install a relea
 ### How it fits together
 
 The results page in `web/` runs Yomitan's own lookup and rendering code in a WebView.
-When that code needs dictionary data, it asks the Kotlin app, which imports dictionaries and keeps them in SQLite.
+When that code needs dictionary data or a recording, it asks the Kotlin app, which keeps the imported dictionaries in SQLite and is the only part that goes online.
 The Kotlin app also searches definitions and draws everything around the results.
 
 ## License
