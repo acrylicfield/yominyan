@@ -1,10 +1,32 @@
 import {base64ToArrayBuffer} from 'yomitan/js/data/array-buffer-util.js';
 import {getLanguageSummaries} from 'yomitan/js/language/languages.js';
 import {AudioDownloader} from 'yomitan/js/media/audio-downloader.js';
-import {LANGUAGES} from './languages.js';
+import {isSingleCharacter, LANGUAGES} from './languages.js';
+import {isSamePinyin} from './pinyin.js';
 
 /** How long to look for a recording before the phone reads the word, in milliseconds. */
 const MAX_DOWNLOAD_TIME = 8000;
+
+/** Yomitan's downloader, which here also compares recordings of Chinese words with the entry's pinyin. */
+class RecordingDownloader extends AudioDownloader {
+    async getTermAudioInfoList(source, term, reading, language) {
+        // only ChineseClass101 says which reading of a character it plays, such as "háng" or "xíng" for 行
+        const isAmbiguous = language.iso === 'zh' && isSingleCharacter(term);
+        if (isAmbiguous && source.type !== 'language-pod-101') { return []; }
+        return await super.getTermAudioInfoList(source, term, reading, language);
+    }
+
+    _validateLanguagePod101Row(languageName, dom, row, term, reading) {
+        if (!super._validateLanguagePod101Row(languageName, dom, row, term, reading)) { return false; }
+
+        // some dictionaries write readings in Zhuyin instead
+        const hasPinyin = languageName === 'Chinese' && /\p{Script=Latin}/u.test(reading);
+        const [pinyin] = hasPinyin ? dom.getElementsByClassName('dc-vocab_romanization', row) : [];
+        if (typeof pinyin === 'undefined') { return true; }
+        // longer words rarely have two readings, and sources disagree on their neutral tones
+        return isSamePinyin(dom.getTextContent(pinyin), reading, !isSingleCharacter(term));
+    }
+}
 
 /**
  * Plays how a word sounds: a recording from the sources Yomitan uses by default, or the phone's
@@ -14,7 +36,7 @@ export class WordAudio {
     /** @param {import('./bridge.js').Bridge} bridge */
     constructor(bridge) {
         this._bridge = bridge;
-        this._downloader = new AudioDownloader({fetchAnonymous: (url, options) => this._fetch(url, options)});
+        this._downloader = new RecordingDownloader({fetchAnonymous: (url, options) => this._fetch(url, options)});
         this._player = new Audio();
         /** the recordings played so far, as data URLs */
         this._recordings = new Map();
@@ -56,8 +78,10 @@ export class WordAudio {
     /** @returns {Promise<?string>} a data URL */
     async _findRecording(term, reading, code) {
         // Yomitan has no recordings for a language it does not know, such as Slovak
-        const language = getLanguageSummaries().find(({iso}) => iso === code);
-        if (typeof language === 'undefined') { return null; }
+        const summary = getLanguageSummaries().find(({iso}) => iso === code);
+        if (typeof summary === 'undefined') { return null; }
+        // Lingua Libre files Chinese recordings under Mandarin, and Yomitan asks for all of Chinese
+        const language = code === 'zh' ? {...summary, iso639_3: 'cmn'} : summary;
 
         const key = [code, term, reading].join('\n');
         if (this._recordings.has(key)) { return this._recordings.get(key); }

@@ -573,6 +573,37 @@ describe('audio', () => {
         assert.equal(page.native.requests.at(-1).url, 'https://www.chineseclass101.com/audio/1.mp3');
     });
 
+    it('plays the recording of the entry\'s reading when a character has several', async () => {
+        const createRow = (file, pinyin) => `<div class="dc-result-row"><audio><source src="/audio/${file}.mp3"></audio>
+            <span class="dc-vocab">行</span><span class="dc-vocab_romanization">${pinyin}</span></div>`;
+        const body = Buffer.from(createRow('xing', 'xíng') + createRow('hang', 'háng')).toString('base64');
+        const readings = ['háng', 'xíng', 'héng'];
+        const page = openPage([{...CHINESE_ENGLISH, terms: readings.map((reading) => term('行', [reading], {reading}))}], (native) => {
+            native.respond = ({url, method}) => {
+                if (method === 'POST') { return {url, status: 200, contentType: 'text/html; charset=UTF-8', body}; }
+                return url.endsWith('.mp3') ? {url, ...RECORDING} : null;
+            };
+        });
+        await page.lookup('行');
+
+        const shown = page.texts('.entry .headword-term rt');
+        for (const i of readings.keys()) { await page.playAudio(i); }
+
+        const files = page.native.requests.map(({url}) => url).filter((url) => url.endsWith('.mp3'));
+        assert.deepEqual(files.map((url) => url.match(/(\w+)\.mp3/)[1]), shown.filter((reading) => reading !== 'héng')
+            .map((reading) => (reading === 'háng' ? 'hang' : 'xing')));
+        assert.deepEqual(page.native.spoken, ['行']);
+    });
+
+    it('asks Lingua Libre for Mandarin recordings of a Chinese word', async () => {
+        const page = openPage([CHINESE_ENGLISH]);
+        await page.lookup('大学');
+
+        await page.playAudio();
+
+        assert.ok(page.native.requests.some(({url}) => url.includes('Lingua_Libre_pronunciation-cmn')));
+    });
+
     it('lets the phone read the word when there is no recording', async () => {
         const page = openPage([CHINESE_ENGLISH]);
         await page.lookup('大学');
