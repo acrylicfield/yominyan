@@ -7,6 +7,12 @@ Select a word in another app, pick **Yominyan** from the selection menu, and a p
 
 Yominyan works without network access and does not request the `INTERNET` permission.
 
+<p align="center"><a href="https://github.com/acrylicfield/yominyan/releases/latest"><img src="docs/download-apk.svg" alt="Download APK" height="76"></a></p>
+
+> [!WARNING]
+> **Install blocked?** Temporarily turn off Google Play Protect (Play Store › profile icon › Play Protect › ⚙), then turn it back on after installing.
+> Also remove any previous device admin app, such as AppBlock.
+
 <img src="docs/screenshots.webp" alt="Yominyan's screens: a word selected in a book with its definitions in a bottom sheet; the same lookup in a floating card; a search for a Slovak word, with matches in Russian entries below; the list of dictionaries">
 
 ## Using it
@@ -86,7 +92,7 @@ git clone --recurse-submodules https://github.com/acrylicfield/yominyan
 | Build | `pnpm build` | Builds `app/build/outputs/apk/debug/app-debug.apk`, including the results page |
 | Run | `pnpm start` | Builds the debug app, installs it on the connected device and opens it |
 | Develop the results page | `pnpm dev` | Bundles `web/` again after each change; run `pnpm start` to see it in the app |
-| Test | `pnpm test` | Runs the tests of the app, the results page and the forms scripts on the computer |
+| Test | `pnpm test` | Runs the tests of the app, the results page, the release script and the forms scripts on the computer |
 | Test on a device | `pnpm test:device` | Runs the lookup tests on the connected device and keeps the app's dictionaries |
 | Lint | `pnpm lint` | Runs Android lint, and Ruff on the forms scripts |
 | Screenshots | `pnpm screenshots` | Retakes the README's screenshots on the connected device and writes `docs/screenshots.webp`; needs ffmpeg |
@@ -107,7 +113,8 @@ To show another screen, change `ReadmeScreenshots.kt` and the list in `scripts/s
 1. Lists the commits since the last release as release notes and opens them in `$EDITOR`.
 2. Runs the app's tests and lint, sets the version in `version.properties` and builds the signed APK.
 3. Commits and tags the version.
-4. Asks for confirmation, then pushes and publishes the release with the GitHub CLI.
+4. Asks for confirmation, then pushes and publishes the release with the GitHub CLI. The notes on GitHub start with a button that downloads this release's APK.
+5. Compares the button's link with the address of the uploaded APK, and fails when they differ.
 
 | Option | Effect |
 | --- | --- |

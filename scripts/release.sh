@@ -81,12 +81,49 @@ github_token() {
 	gh auth token --user "$GH_USER" || die "gh is not logged in as $GH_USER (gh auth login)"
 }
 
+github_repo() {
+	git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##'
+}
+
+apk_link() {
+	local repo="$1" version="$2"
+	echo "https://github.com/$repo/releases/download/v$version/yominyan-$version.apk"
+}
+
+# prints the top of the notes on GitHub: the download button and what to do when Android blocks the
+# install. The image comes from the release's tag, so an old release keeps its button.
+download_header() {
+	local repo="$1" version="$2"
+	cat <<EOF
+<a href="$(apk_link "$repo" "$version")"><img src="https://github.com/$repo/raw/v$version/docs/download-apk.svg" alt="Download APK" height="76"></a>
+
+> [!WARNING]
+> **Install blocked?** Temporarily turn off Google Play Protect (Play Store › profile icon › Play Protect › ⚙), then turn it back on after installing.
+> Also remove any previous device admin app, such as AppBlock.
+
+EOF
+}
+
+# fails when the button in the notes does not point at the uploaded APK
+check_apk_link() {
+	local repo="$1" version="$2" expected actual
+	expected="$(apk_link "$repo" "$version")"
+	actual="$(gh release view "v$version" --repo "$repo" --json assets --jq '.assets[] | select(.name | endswith(".apk")) | .url')"
+	[[ "$actual" == "$expected" ]] ||
+		die "the release is published, but its download button is wrong: it opens $expected, and the APK is at ${actual:-no address}"
+}
+
 # pushes the commit and the tag, then creates the GitHub release or completes an existing one
 upload() {
-	local version="$1" notes="$2" tag="v$1" repo asset
-	repo="$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')"
+	local version="$1" notes="$2" tag="v$1" repo asset github_notes
+	repo="$(github_repo)"
 	asset="build/yominyan-$version.apk"
+	github_notes="build/github-notes-$version.md"
 	cp "$APK" "$asset"
+	{
+		download_header "$repo" "$version"
+		cat "$notes"
+	} >"$github_notes"
 
 	git push origin HEAD "$tag"
 
@@ -94,10 +131,11 @@ upload() {
 	export GH_TOKEN
 	if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
 		gh release upload "$tag" "$asset" --clobber --repo "$repo"
-		gh release edit "$tag" --repo "$repo" --notes-file "$notes"
+		gh release edit "$tag" --repo "$repo" --notes-file "$github_notes"
 	else
-		gh release create "$tag" "$asset" --repo "$repo" --title "Yominyan $version" --notes-file "$notes"
+		gh release create "$tag" "$asset" --repo "$repo" --title "Yominyan $version" --notes-file "$github_notes"
 	fi
+	check_apk_link "$repo" "$version"
 	echo "Published https://github.com/$repo/releases/tag/$tag"
 }
 
