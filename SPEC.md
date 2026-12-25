@@ -7,7 +7,7 @@ An offline Android dictionary for Yomitan-format dictionaries. You select a word
 - **License:** GPL-3.0-only (required because the app vendors Yomitan's GPL-3.0 code)
 - **Target device:** Samsung Galaxy A55 (Android 14+). `minSdk 26`, latest `targetSdk`.
 - **Must stay F-Droid compatible:** no Google Play Services, Firebase, analytics or proprietary dependencies.
-- **Network:** only for word audio, when the user taps an entry's speaker. Lookups, imports and everything else work offline, and the results page itself has no network access.
+- **Network:** for word audio, when the user taps an entry's speaker, and for updates from GitHub releases (Upside), once a day unless the user turns that off. Lookups, imports and everything else work offline, and the results page itself has no network access.
 
 > **Git:** make all commits under the repo owner's configured git identity. Never commit as an AI. Do not add `Co-authored-by`, `Assisted-by` or similar trailers.
 

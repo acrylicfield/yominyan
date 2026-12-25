@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,10 +28,12 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.kraxen72.upside.compose.UpsideUpdateHost
 import io.github.kraxen72.yominyan.about.AboutScreen
 import io.github.kraxen72.yominyan.dictionary.DictionariesActions
 import io.github.kraxen72.yominyan.dictionary.DictionariesScreen
@@ -101,11 +104,12 @@ fun YominyanApp(
 
     val questions by app.imports.questions.collectAsStateWithLifecycle()
     val tabStates = rememberSaveableStateHolder()
+    val updateSnackbars = remember { SnackbarHostState() }
 
     Surface(Modifier.fillMaxSize()) {
         AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "page") { shown ->
             when (shown) {
-                null -> TabScaffold(tab, onTabChange) {
+                null -> TabScaffold(tab, onTabChange, updateSnackbars) {
                     // keeps what the user typed and scrolled to in the other tabs
                     tabStates.SaveableStateProvider(tab) {
                         TabContent(
@@ -146,6 +150,7 @@ fun YominyanApp(
         }
     }
 
+    UpsideUpdateHost(updateSnackbars)
     questions.firstOrNull()?.let { question ->
         ImportDialog(question, onAccept = { app.imports.accept(question, it) }, onDecline = { app.imports.decline(question) })
     }
@@ -199,10 +204,13 @@ private fun DictionaryDetailsPage(app: YominyanApplication, dictionaryId: Long, 
 }
 
 @Composable
-private fun TabScaffold(tab: Tab, onTabChange: (Tab) -> Unit, content: @Composable () -> Unit) {
+private fun TabScaffold(tab: Tab, onTabChange: (Tab) -> Unit, snackbars: SnackbarHostState, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         // the bar below covers the gesture area, so the screens must not leave room for it again
-        Box(Modifier.weight(1f).consumeWindowInsets(NavigationBarDefaults.windowInsets)) { content() }
+        Box(Modifier.weight(1f).consumeWindowInsets(NavigationBarDefaults.windowInsets)) {
+            content()
+            SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
+        }
         NavigationBar {
             for (item in Tab.entries) {
                 NavigationBarItem(

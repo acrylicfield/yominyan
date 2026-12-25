@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 APK=app/build/outputs/apk/release/app-release.apk
+UPDATE_MANIFEST=build/update.json # Upside looks for this name
 VERSION_FILE=version.properties
 GH_USER="${YOMINYAN_GH_USER:-KraXen72}"
 
@@ -113,6 +114,13 @@ check_apk_link() {
 		die "the release is published, but its download button is wrong: it opens $expected, and the APK is at ${actual:-no address}"
 }
 
+# writes update.json, which tells installed copies of the app about this version
+write_update_manifest() {
+	local asset="$1" notes="$2" sdk
+	sdk="${ANDROID_HOME:-$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null || true)}"
+	ANDROID_HOME="$sdk" python3 scripts/upside_manifest.py "$asset" --changelog-file "$notes" -o "$UPDATE_MANIFEST"
+}
+
 # pushes the commit and the tag, then creates the GitHub release or completes an existing one
 upload() {
 	local version="$1" notes="$2" tag="v$1" repo asset github_notes
@@ -120,6 +128,7 @@ upload() {
 	asset="build/yominyan-$version.apk"
 	github_notes="build/github-notes-$version.md"
 	cp "$APK" "$asset"
+	write_update_manifest "$asset" "$notes"
 	{
 		download_header "$repo" "$version"
 		cat "$notes"
@@ -130,10 +139,10 @@ upload() {
 	GH_TOKEN="$(github_token)"
 	export GH_TOKEN
 	if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
-		gh release upload "$tag" "$asset" --clobber --repo "$repo"
+		gh release upload "$tag" "$asset" "$UPDATE_MANIFEST" --clobber --repo "$repo"
 		gh release edit "$tag" --repo "$repo" --notes-file "$github_notes"
 	else
-		gh release create "$tag" "$asset" --repo "$repo" --title "Yominyan $version" --notes-file "$github_notes"
+		gh release create "$tag" "$asset" "$UPDATE_MANIFEST" --repo "$repo" --title "Yominyan $version" --notes-file "$github_notes"
 	fi
 	check_apk_link "$repo" "$version"
 	echo "Published https://github.com/$repo/releases/tag/$tag"

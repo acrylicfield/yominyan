@@ -3,6 +3,9 @@ package io.github.kraxen72.yominyan
 import android.app.Application
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.kraxen72.upside.CheckMode
+import io.github.kraxen72.upside.Upside
+import io.github.kraxen72.upside.UpsideConfig
 import io.github.kraxen72.yominyan.dictionary.DictionaryRepository
 import io.github.kraxen72.yominyan.dictionary.ImportQueue
 import io.github.kraxen72.yominyan.dictionary.LibraryDatabase
@@ -35,6 +38,18 @@ class YominyanApplication : Application() {
         super.onCreate()
         // loads the page now, so the popup only has to run the lookup
         resultsPage = ResultsPage(this, dictionaries, settings, scope)
+        startUpdates()
+    }
+
+    private fun startUpdates() {
+        val config = UpsideConfig(
+            repo = Config.REPOSITORY,
+            notificationIcon = R.drawable.ic_cat,
+            // a debug build has another signature, so it cannot install a release
+            defaultCheckMode = if (BuildConfig.DEBUG) CheckMode.NEVER else CheckMode.AUTOMATIC,
+            requiresSignIn = false,
+        )
+        Upside.init(this, config)
     }
 }
 

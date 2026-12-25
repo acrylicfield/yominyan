@@ -24,6 +24,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.kraxen72.upside.compose.UpsideSettingsSection
 import io.github.kraxen72.yominyan.BuildConfig
 import io.github.kraxen72.yominyan.Config
 import io.github.kraxen72.yominyan.R
@@ -80,6 +82,7 @@ fun SettingsScreen(settings: Settings, actions: SettingsActions, snackbars: Snac
             ResultsGroup(settings, actions)
             HistoryGroup(settings, actions)
             BackupGroup(actions)
+            UpdatesGroup()
             SegmentedGroup {
                 action(R.string.about_title, actions.openAbout) { stringResource(R.string.about_version, BuildConfig.VERSION_NAME) }
             }
@@ -242,6 +245,18 @@ private fun BackupGroup(actions: SettingsActions) {
     SegmentedGroup(title = stringResource(R.string.settings_backup)) {
         action(R.string.settings_export, actions.exportSettings) { stringResource(R.string.settings_export_hint) }
         action(R.string.settings_import, actions.importSettings)
+    }
+}
+
+/** Upside's own settings, which bring their title. */
+@Composable
+private fun UpdatesGroup() {
+    SegmentedGroup {
+        segment { shapes ->
+            Surface(shape = shapes.shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+                UpsideSettingsSection(Modifier.padding(bottom = 12.dp))
+            }
+        }
     }
 }
 

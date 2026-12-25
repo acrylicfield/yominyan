@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- recordings of words; everything else comes from imported files -->
+    <!-- recordings of words, and updates; everything else comes from imported files -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- text-to-speech, for words without a recording -->
@@ -77,6 +77,10 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Upside's sign-in for private repositories; Yominyan's is public -->
+        <activity android:name="io.github.kraxen72.upside.AuthActivity" tools:node="remove" />
+        <activity android:name="io.github.kraxen72.upside.AuthRedirectActivity" tools:node="remove" />
 
         <!-- WorkManager's service, declared with the type the import uses it for -->
         <service

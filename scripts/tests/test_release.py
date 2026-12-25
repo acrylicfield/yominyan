@@ -12,6 +12,12 @@ APK_LINK = "https://github.com/owner/yominyan/releases/download/v1.2.3/yominyan-
 IMAGE_LINK = "https://github.com/owner/yominyan/raw/v1.2.3/docs/download-apk.svg"
 NOTES = "- Example change\n"
 
+# stands in for upside_manifest.py, which needs a real APK and the Android SDK
+FAKE_MANIFEST_SCRIPT = """import pathlib, sys
+apk, _, notes, _, output = sys.argv[1:]
+pathlib.Path(output).write_text(pathlib.Path(apk).name + " " + pathlib.Path(notes).read_text())
+"""
+
 # records its arguments and the notes it gets; $RELEASE_EXISTS and $UPLOADED_APK_URL set its answers
 FAKE_GH = r"""#!/usr/bin/env bash
 printf '%s\n' "$*" >>"$GH_LOG"
@@ -39,7 +45,7 @@ class ReleaseScriptTest(unittest.TestCase):
         self.write("version.properties", "version=1.2.3\n")
         self.write("app/build/outputs/apk/release/app-release.apk", "signed apk")
         self.write("build/release-notes-1.2.3.md", NOTES)
-        (self.root / "scripts").mkdir()
+        self.write("scripts/upside_manifest.py", FAKE_MANIFEST_SCRIPT)
         shutil.copy2(RELEASE_SCRIPT, self.root / "scripts/release.sh")
         self.bin.mkdir()
         (self.bin / "gh").write_text(FAKE_GH)
@@ -84,14 +90,15 @@ class ReleaseScriptTest(unittest.TestCase):
         result = self.resume()
 
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("release create v1.2.3", self.gh_log.read_text())
+        self.assertIn("release create v1.2.3 build/yominyan-1.2.3.apk build/update.json", self.gh_log.read_text())
+        self.assertEqual(f"yominyan-1.2.3.apk {NOTES}", (self.root / "build/update.json").read_text())
         self.assert_notes_start_with_the_button()
 
     def test_resuming_an_existing_release_sets_its_notes_again(self):
         result = self.resume(release_exists=True)
 
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("release upload v1.2.3", self.gh_log.read_text())
+        self.assertIn("release upload v1.2.3 build/yominyan-1.2.3.apk build/update.json", self.gh_log.read_text())
         self.assertNotIn("release create", self.gh_log.read_text())
         self.assert_notes_start_with_the_button()
 

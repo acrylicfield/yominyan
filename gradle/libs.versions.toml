@@ -11,6 +11,7 @@ lifecycle = "2.11.1"
 reorderable = "3.1.0"
 sqlite = "2.7.1"
 work = "2.12.0"
+upside = "0.2.0"
 aboutLibraries = "15.3.0"
 junit = "4.13.2"
 androidxTestRunner = "1.7.0"
@@ -37,6 +38,7 @@ compose-material3 = { module = "androidx.compose.material3:material3" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
+upside-compose = { module = "com.github.KraXen72.upside:upside-compose", version.ref = "upside" }
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExt" }

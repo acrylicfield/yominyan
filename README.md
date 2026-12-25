@@ -5,7 +5,7 @@
 An offline Android dictionary for [Yomitan](https://github.com/yomidevs/yomitan) dictionaries.
 Select a word in another app, pick **Yominyan** from the selection menu, and a popup shows its definitions the way Yomitan does on a computer.
 
-Lookups work offline. Yominyan goes online only when you tap an entry's speaker, to find a [recording of the word](#listening-to-words).
+Lookups work offline. Yominyan goes online when you tap an entry's speaker, to find a [recording of the word](#listening-to-words), and once a day to look for an [update](#updates).
 
 <p align="center"><a href="https://github.com/acrylicfield/yominyan/releases/latest"><img src="docs/download-apk.svg" alt="Download APK" height="76"></a></p>
 
@@ -50,6 +50,15 @@ Tap the speaker of an entry to hear the word. Yominyan looks for a recording whe
 These sites receive the word you tapped. Without a recording or a connection, the phone's text-to-speech reads the word. It needs a voice for the language, which you can install in the phone's text-to-speech settings.
 
 A character with several readings, such as 行 (xíng or háng), can sound like another reading than the entry's, because outside Japanese the search uses only the word.
+
+### Updates
+
+Yominyan looks for a new version once a day and downloads it on Wi-Fi. Tap the notification, or the message in the app, to install it.
+The first time, Android asks you to allow Yominyan to install apps.
+
+Under **Settings › Updates** you can check right away, or choose to check only when you open the app or tap **Check now**.
+
+Versions before 0.3.0 cannot update themselves. Install 0.3.0 or later by hand once; your dictionaries stay.
 
 ### Yominyan is missing from the selection menu
 
@@ -126,7 +135,7 @@ To show another screen, change `ReadmeScreenshots.kt` and the list in `scripts/s
 1. Lists the commits since the last release as release notes and opens them in `$EDITOR`.
 2. Runs the app's tests and lint, sets the version in `version.properties` and builds the signed APK.
 3. Commits and tags the version.
-4. Asks for confirmation, then pushes and publishes the release with the GitHub CLI. The notes on GitHub start with a button that downloads this release's APK.
+4. Asks for confirmation, then pushes and publishes the release with the GitHub CLI. The notes on GitHub start with a button that downloads this release's APK. The release also gets an `update.json`, from which installed copies learn about the new version and its notes.
 5. Compares the button's link with the address of the uploaded APK, and fails when they differ.
 
 | Option | Effect |
@@ -147,10 +156,13 @@ keyPassword=...
 Android updates an app only when the new APK has the same signature.
 Keep a backup of the key, and uninstall a debug build before you install a release.
 
+Updates inside the app come from [Upside](https://github.com/KraXen72/upside). `scripts/upside_manifest.py` is a copy of its `tools/upside_manifest.py`.
+A debug build checks for updates only on **Check now** and cannot install them, because its signature differs.
+
 ### How it fits together
 
 The results page in `web/` runs Yomitan's own lookup and rendering code in a WebView.
-When that code needs dictionary data or a recording, it asks the Kotlin app, which keeps the imported dictionaries in SQLite and is the only part that goes online.
+When that code needs dictionary data or a recording, it asks the Kotlin app, which keeps the imported dictionaries in SQLite and is the only part that goes online. Upside, a library in it, finds and installs updates.
 The Kotlin app also searches definitions and draws everything around the results.
 
 ## License
