@@ -18,6 +18,7 @@ const yomitanPaths = {
         onResolve({filter: /^\/data\/fonts\//}, ({path}) => ({path, external: true}));
         // Yomitan's build creates ext/lib from dev/lib
         onResolve({filter: /\/lib\/(hangul-js|kanji-processor)\.js$/}, ({path}) => ({path: `${yomitan}/../dev/lib/${basename(path)}`}));
+        onResolve({filter: /\/simple-dom-parser\.js$/}, () => ({path: resolvePath('src/shims/simple-dom-parser.js')}));
         onResolve({filter: /\/fetch-utilities\.js$/}, () => ({path: resolvePath('src/shims/fetch-utilities.js')}));
     },
 };

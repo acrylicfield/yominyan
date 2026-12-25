@@ -5,13 +5,19 @@
 An offline Android dictionary for [Yomitan](https://github.com/yomidevs/yomitan) dictionaries.
 Select a word in another app, pick **Yominyan** from the selection menu, and a popup shows its definitions the way Yomitan does on a computer.
 
-Yominyan works without network access and does not request the `INTERNET` permission.
+Lookups work offline. Yominyan goes online only when you tap an entry's speaker, to find a [recording of the word](#listening-to-words).
+
+<p align="center"><a href="https://github.com/acrylicfield/yominyan/releases/latest"><img src="docs/download-apk.svg" alt="Download APK" height="76"></a></p>
+
+> [!WARNING]
+> **Install blocked?** Temporarily turn off Google Play Protect (Play Store › profile icon › Play Protect › ⚙), then turn it back on after installing.
+> Also remove any previous device admin app, such as AppBlock.
 
 <img src="docs/screenshots.webp" alt="Yominyan's screens: a word selected in a book with its definitions in a bottom sheet; the same lookup in a floating card; a search for a Slovak word, with matches in Russian entries below; the list of dictionaries">
 
 ## Using it
 
-1. Open Yominyan, go to **Dictionaries** and tap **Import**. Pick one or more Yomitan format 3 zips.
+1. Open Yominyan, go to **Dictionaries** and tap **Import**. Pick one or more Yomitan format 3 zips. Yomitan [lists dictionaries](https://yomitan.wiki/dictionaries/) for each language, such as CC-CEDICT for Chinese.
 2. Drag dictionaries into the order you want their definitions to appear.
 3. Select a word in another app and tap **Yominyan**. You can also share text to it, or type in the **Search** tab.
 
@@ -20,7 +26,7 @@ Yominyan picks the language from the script of the selected word:
 | Text | Looked up as |
 | --- | --- |
 | Cyrillic | A Russian headword |
-| Latin letters | A Slovak or English headword, a romanized Japanese word, and a word inside Slovak and English definitions. Matches in definitions appear under **Found in definitions**. |
+| Latin letters | A Slovak or English headword, a romanized Japanese word, a Chinese word by its pinyin as the dictionary writes it (`nǐ hǎo`), and a word inside Slovak and English definitions. Matches in definitions appear under **Found in definitions**. |
 | Kana and Chinese characters | A Japanese, Chinese or Cantonese headword, including inflected Japanese words. A single character also shows its entry in kanji dictionaries such as KANJIDIC. |
 | Hangul | A Korean headword, including inflected words |
 
@@ -31,6 +37,19 @@ If nothing matches exactly, Yominyan shows similar words. This helps with text f
 To show the popup at the top of the screen, choose **Settings › Popup › Floating card**.
 
 Some words list many inflections, such as "genitive singular". Turn on **Settings › Results › Compact inflections** to fit a long list into two rows that scroll sideways.
+
+### Listening to words
+
+Tap the speaker of an entry to hear the word. Yominyan looks for a recording where Yomitan does by default:
+
+| Language | Sources |
+| --- | --- |
+| Japanese | JapanesePod101, Jisho |
+| Other languages Yomitan knows | Lingua Libre and Wiktionary recordings on Wikimedia Commons, and LanguagePod101 for the languages it teaches |
+
+These sites receive the word you tapped. Without a recording or a connection, the phone's text-to-speech reads the word. It needs a voice for the language, which you can install in the phone's text-to-speech settings.
+
+A character with several readings, such as 行 (xíng or háng), can sound like another reading than the entry's, because outside Japanese the search uses only the word.
 
 ### Yominyan is missing from the selection menu
 
@@ -86,7 +105,7 @@ git clone --recurse-submodules https://github.com/acrylicfield/yominyan
 | Build | `pnpm build` | Builds `app/build/outputs/apk/debug/app-debug.apk`, including the results page |
 | Run | `pnpm start` | Builds the debug app, installs it on the connected device and opens it |
 | Develop the results page | `pnpm dev` | Bundles `web/` again after each change; run `pnpm start` to see it in the app |
-| Test | `pnpm test` | Runs the tests of the app, the results page and the forms scripts on the computer |
+| Test | `pnpm test` | Runs the tests of the app, the results page, the release script and the forms scripts on the computer |
 | Test on a device | `pnpm test:device` | Runs the lookup tests on the connected device and keeps the app's dictionaries |
 | Lint | `pnpm lint` | Runs Android lint, and Ruff on the forms scripts |
 | Screenshots | `pnpm screenshots` | Retakes the README's screenshots on the connected device and writes `docs/screenshots.webp`; needs ffmpeg |
@@ -107,7 +126,8 @@ To show another screen, change `ReadmeScreenshots.kt` and the list in `scripts/s
 1. Lists the commits since the last release as release notes and opens them in `$EDITOR`.
 2. Runs the app's tests and lint, sets the version in `version.properties` and builds the signed APK.
 3. Commits and tags the version.
-4. Asks for confirmation, then pushes and publishes the release with the GitHub CLI.
+4. Asks for confirmation, then pushes and publishes the release with the GitHub CLI. The notes on GitHub start with a button that downloads this release's APK.
+5. Compares the button's link with the address of the uploaded APK, and fails when they differ.
 
 | Option | Effect |
 | --- | --- |
@@ -130,7 +150,7 @@ Keep a backup of the key, and uninstall a debug build before you install a relea
 ### How it fits together
 
 The results page in `web/` runs Yomitan's own lookup and rendering code in a WebView.
-When that code needs dictionary data, it asks the Kotlin app, which imports dictionaries and keeps them in SQLite.
+When that code needs dictionary data or a recording, it asks the Kotlin app, which keeps the imported dictionaries in SQLite and is the only part that goes online.
 The Kotlin app also searches definitions and draws everything around the results.
 
 ## License

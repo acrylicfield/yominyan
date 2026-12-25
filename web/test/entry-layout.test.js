@@ -33,6 +33,14 @@ function createEntry(html, {chipLines = [], headwordWidth = 0}) {
 
 const CHIPS = `<ul class="inflection-rule-chains">${['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `<li class="inflection-rule-chain">${name}</li>`).join('')}</ul>`;
 
+test('shrinks a headword that would run into the audio button', () => {
+    const entry = createEntry('<div class="actions"></div><span class="headword-term">w</span>', {headwordWidth: 300});
+    entry.querySelector('.actions').getBoundingClientRect = () => ({width: 50});
+    fitHeadwords(entry);
+
+    assert.equal(entry.querySelector('.headword-term').style.fontSize, '25px');
+});
+
 test('moves chips that need more than two lines into two rows, in order', () => {
     const entry = createEntry(CHIPS, {chipLines: [0, 0, 1, 1, 2, 2]});
     arrangeInflectionRows(entry);

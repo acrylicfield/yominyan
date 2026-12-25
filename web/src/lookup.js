@@ -90,10 +90,13 @@ export class Lookup {
         const hasDictionaries = definitionDictionaries.length > 0 || this._dictionaries.some(({sourceLanguage}) => codes.has(sourceLanguage));
 
         const headwords = await this._findHeadwords(query, languages);
-        if (direction === 'auto' && searchesDefinitions) { headwords.push(...await this._findRomanized(query)); }
+        const romanized = direction === 'auto' && searchesDefinitions ? await this._findRomanized(query) : [];
+        headwords.push(...romanized);
         const results = {headwords, ...await this._findInDefinitions(query, languages, definitionDictionaries, headwords)};
 
-        const similarWords = this._findsSimilarWords ? await this._addSimilarWords(query, languages, definitionDictionaries, results) : [];
+        // a text that spells out a word, such as "nǐ hǎo", was not misread
+        const guessesWords = this._findsSimilarWords && romanized.length === 0;
+        const similarWords = guessesWords ? await this._addSimilarWords(query, languages, definitionDictionaries, results) : [];
         const isMerged = similarWords.length > 0 || new Set(headwords.map(({language}) => language)).size > 1;
         if (isMerged) { sortHeadwords(headwords); }
 
@@ -196,8 +199,8 @@ export class Lookup {
     }
 
     /**
-     * Finds words that the whole text spells in Latin letters, such as "neko". Shorter matches are
-     * left out, because the start of nearly every English word is a Japanese syllable.
+     * Finds words that the whole text spells in Latin letters, such as "neko" and "nǐ hǎo". Shorter
+     * matches are left out, because the start of nearly every English word is a Japanese syllable.
      */
     async _findRomanized(query) {
         const results = await this._findHeadwords(query, LANGUAGES.filter(({isRomanized}) => isRomanized));

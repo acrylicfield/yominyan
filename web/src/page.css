@@ -23,10 +23,19 @@ body {
     position: fixed;
 }
 
-/* audio, Anki and the entry menu do not exist here */
-.actions,
+/* Anki and the entry menu do not exist here */
+.note-actions-container,
+.action-button[data-action=menu],
+.entry-current-indicator-icon,
 .headword-details {
     display: none;
+}
+
+/* the audio button is large enough for a finger */
+.actions {
+    --action-button-size: 1.5em;
+    --action-button-padding: 0.6em;
+    margin: -0.4em -0.6em 0 0;
 }
 
 /* the "current entry" marker follows Yomitan's keyboard navigation */

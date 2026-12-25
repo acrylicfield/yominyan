@@ -1,6 +1,7 @@
 import {addScopeToCss, addScopeToCssLegacy} from 'yomitan/js/core/utilities.js';
 import {DisplayGenerator} from 'yomitan/js/display/display-generator.js';
 import {DisplayNotification} from 'yomitan/js/display/display-notification.js';
+import {WordAudio} from './audio.js';
 import {ContentManager} from './content-manager.js';
 import {arrangeInflectionRows, fitHeadwords} from './entry-layout.js';
 import {highlight} from './highlight.js';
@@ -14,6 +15,7 @@ export class ResultsPage {
     constructor(bridge) {
         this._bridge = bridge;
         this._generator = new DisplayGenerator(new ContentManager((query) => bridge.openQuery(query)), null);
+        this._audio = new WordAudio(bridge);
         this._notification = null;
         this._dictionaryInfo = [];
         this._inflectionRows = false;
@@ -124,10 +126,20 @@ export class ResultsPage {
         for (const inflection of node.querySelectorAll('.inflection[title]')) {
             inflection.addEventListener('click', () => { this._notify(inflection.title); });
         }
+        // entries of single characters have no such button
+        const playButton = node.querySelector('.actions [data-action=play-audio]');
+        playButton?.addEventListener('click', () => { void this._playAudio(playButton, entry.headwords[0], language); });
         for (const character of node.querySelectorAll('.headword-kanji-link')) {
             character.addEventListener('click', () => { this._bridge.openQuery(character.textContent); });
         }
         return node;
+    }
+
+    async _playAudio(button, headword, language) {
+        button.disabled = true;
+        const isPlayed = await this._audio.play(headword, language);
+        button.disabled = false;
+        if (!isPlayed) { this._notify('Found no recording, and this phone has no voice for the language'); }
     }
 
     _layOut(entry) {

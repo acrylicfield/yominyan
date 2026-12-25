@@ -19,10 +19,9 @@ class ManifestTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun `requests neither network access nor drawing over other apps`() {
+    fun `does not ask to draw over other apps`() {
         val requested = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
 
-        assertFalse(Manifest.permission.INTERNET in requested)
         assertFalse(Manifest.permission.SYSTEM_ALERT_WINDOW in requested)
     }
 
