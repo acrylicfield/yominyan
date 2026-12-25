@@ -1,7 +1,9 @@
 package io.github.kraxen72.yominyan.lookup
 
 import io.github.kraxen72.yominyan.dictionary.DictionaryFile
+import io.github.kraxen72.yominyan.dictionary.DictionaryFile.DefinitionQuery
 import io.github.kraxen72.yominyan.dictionary.GlossaryText.Companion.BOUNDARY
+import io.github.kraxen72.yominyan.dictionary.GlossaryText.Companion.joinWords
 
 /**
  * Finds entries whose definitions contain a word or phrase.
@@ -16,7 +18,7 @@ class ReverseSearch(private val forms: List<String>, private val articles: List<
 
     class Match(val dictionaryIndex: Int, val id: Long)
 
-    private class FormQuery(val query: String, val isBaseForm: Boolean)
+    private class FormQuery(val query: DefinitionQuery, val isBaseForm: Boolean)
 
     private class Candidate(val dictionaryIndex: Int, val isBaseForm: Boolean, val match: DictionaryFile.DefinitionMatch)
 
@@ -28,7 +30,7 @@ class ReverseSearch(private val forms: List<String>, private val articles: List<
     fun run(
         dictionaryCount: Int,
         limit: Int,
-        search: (dictionaryIndex: Int, query: String, limit: Int) -> List<DictionaryFile.DefinitionMatch>,
+        search: (dictionaryIndex: Int, query: DefinitionQuery, limit: Int) -> List<DictionaryFile.DefinitionMatch>,
     ): List<Match> {
         val found = LinkedHashMap<Pair<Int, Long>, Match>()
         val searchable = forms.filter { form -> form.any(Char::isLetterOrDigit) }
@@ -58,24 +60,29 @@ class ReverseSearch(private val forms: List<String>, private val articles: List<
     }
 
     /** One full-text query per rank, best first; null when a rank does not apply to a form. */
-    private val queries: List<(form: String) -> String?> = listOf(
+    private val queries: List<(form: String) -> DefinitionQuery?> = listOf(
         // the form is a whole equivalent
-        { form -> "leading : (${wholeEquivalent(form)})" },
-        { form -> "others : (${wholeEquivalent(form)})" },
+        { form -> wholeEquivalent("leading", form) },
+        { form -> wholeEquivalent("others", form) },
         // the form is part of an equivalent
-        { form -> "leading : ${phrase(form)}" },
-        { form -> "others : ${phrase(form)}" },
+        { form -> DefinitionQuery("leading : ${phrase(form)}") },
+        { form -> DefinitionQuery("others : ${phrase(form)}") },
         // the words of a phrase occur separately
         { form ->
             val words = form.split(' ').filter { word -> word.any(Char::isLetterOrDigit) }
-            words.takeIf { it.size > 1 }?.joinToString(" AND ", "{leading others} : (", ")", transform = ::phrase)
+            words.takeIf { it.size > 1 }?.let { DefinitionQuery(it.joinToString(" AND ", "{leading others} : (", ")", transform = ::phrase)) }
         },
         // the form occurs in an example or idiom
-        { form -> "extras : ${phrase(form)}" },
+        { form -> DefinitionQuery("extras : ${phrase(form)}") },
     )
 
-    private fun wholeEquivalent(form: String): String =
-        (listOf("") + articles.map { "$it " }).joinToString(" OR ") { phrase("$BOUNDARY $it$form $BOUNDARY") }
+    private fun wholeEquivalent(column: String, form: String): DefinitionQuery {
+        val spellings = listOf(form) + articles.map { "$it $form" }
+        return DefinitionQuery(
+            text = spellings.joinToString(" OR ", "$column : (", ")") { phrase("$BOUNDARY $it $BOUNDARY") },
+            wholeEquivalents = spellings.joinToString(" OR ", "whole_$column : (", ")") { phrase(joinWords(it)) },
+        )
+    }
 
     /** A query for the words of [text] in this order. */
     private fun phrase(text: String) = "\"" + text.replace("\"", " ") + "\""

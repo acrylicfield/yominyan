@@ -26,10 +26,25 @@ data class GlossaryText(val leading: String, val others: String, val extras: Str
     /** Length of the definitions without extras; shorter definitions rank higher. */
     val length: Int get() = leading.length + others.length
 
+    /** Each of the [leading] equivalents as one word, which the index finds faster than a phrase. */
+    val wholeLeading: String get() = joinEquivalents(leading)
+
+    /** Each of the [others] as one word. */
+    val wholeOthers: String get() = joinEquivalents(others)
+
     companion object {
         /** Private-use characters: the index treats each as a word, and no dictionary contains them. */
         const val BOUNDARY = "\uE000"
         const val REMARK_BOUNDARY = "\uE001"
+        private const val JOINER = "\uE002"
+
+        private val EQUIVALENT = Regex("$BOUNDARY (.*?) $BOUNDARY")
+        private val BETWEEN_WORDS = Regex("""[^\p{L}\p{M}\p{N}\p{Co}]+""")
+
+        /** Writes the words of a text as a single one: "to go" becomes "to", a private-use character, and "go". */
+        fun joinWords(text: String): String = text.split(BETWEEN_WORDS).filter(String::isNotEmpty).joinToString(JOINER)
+
+        private fun joinEquivalents(text: String): String = EQUIVALENT.findAll(text).joinToString(" ") { joinWords(it.groupValues[1]) }
 
         /**
          * Reads the text of a term's `definitions` array.
@@ -89,7 +104,8 @@ private class GlossaryTextCollector(private val sourceLanguage: String?) {
     private fun addElement(element: JsonObject) {
         val tag = element.text("tag")
         val role = (element["data"] as? JsonObject)?.text("content")
-        val inSourceLanguage = sourceLanguage != null && element.text("lang") == sourceLanguage
+        // "zh-Hant" is Chinese too
+        val inSourceLanguage = sourceLanguage != null && element.text("lang")?.substringBefore('-') == sourceLanguage
         if (tag in SKIPPED_TAGS || role in SKIPPED_ROLES || inSourceLanguage) return
 
         if (tag in INLINE_TAGS) {

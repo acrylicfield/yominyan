@@ -6,6 +6,7 @@ import androidx.sqlite.execSQL
 import io.github.kraxen72.yominyan.Config
 import java.io.Closeable
 import java.io.File
+import kotlin.math.ln
 
 /**
  * The entries of one dictionary, in a SQLite file of their own.
@@ -16,6 +17,10 @@ import java.io.File
 class DictionaryFile private constructor(private val connection: SQLiteConnection) : Closeable {
 
     private var isClosed = false
+
+    /** Files from before Yominyan 0.4 have no index of whole equivalents, and none of text lengths. */
+    private val hasWholeEquivalents =
+        connection.query("SELECT 1 FROM pragma_table_info('glossary_fts') WHERE name = 'whole_leading'") { true }.isNotEmpty()
 
     /** A term row; [readingOrNull] is null when it equals the expression. */
     class Term(
@@ -53,8 +58,15 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
     /** A word that occurs in definitions, and in how many entries. */
     class Word(val text: String, val entryCount: Long)
 
-    /** An entry whose definitions contain a searched form. */
+    /** An entry whose definitions contain a searched form. The shorter they are, the better the match. */
     class DefinitionMatch(val id: Long, val length: Long)
+
+    /**
+     * A full-text query for definitions.
+     *
+     * @property wholeEquivalents a faster query for the same entries, when [text] asks for whole equivalents
+     */
+    class DefinitionQuery(val text: String, val wholeEquivalents: String? = null)
 
     /** Finds the terms whose expression or reading is one of [textsJson], a JSON array of strings. */
     fun findTerms(textsJson: String): List<Match<Term>> = select(
@@ -127,20 +139,52 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
     ) { Tag(it.getText(0), it.getText(1), it.getLong(2), it.getText(3), it.getLong(4)) }.firstOrNull()
 
     /**
-     * Finds the entries whose definitions match a full-text query, shortest definitions first.
+     * Finds the entries whose definitions match a query, shortest definitions first.
      * Of a very common word's matches, only the first [Config.MAX_RANKED_MATCHES] are compared.
      */
-    fun searchDefinitions(ftsQuery: String, limit: Int): List<DefinitionMatch> = select(
-        """
-        SELECT t.id, t.text_length
-        FROM (SELECT rowid FROM glossary_fts WHERE glossary_fts MATCH ?1 LIMIT ${Config.MAX_RANKED_MATCHES}) found
-        CROSS JOIN terms t ON t.id = found.rowid
-        ORDER BY t.text_length, t.id
-        LIMIT ?2
-        """,
-        ftsQuery,
-        limit,
-    ) { DefinitionMatch(it.getLong(0), it.getLong(1)) }
+    fun searchDefinitions(query: DefinitionQuery, limit: Int): List<DefinitionMatch> =
+        select(selectMatches("t.id, t.text_length"), textFor(query), limit) { DefinitionMatch(it.getLong(0), it.getLong(1)) }
+
+    /**
+     * Like [searchDefinitions], but puts common words first. In a language that writes no spaces, a
+     * common word starts many longer headwords: 吃 (to eat) starts 吃饭 and 吃惊.
+     */
+    fun searchCommonWords(query: DefinitionQuery, limit: Int): List<DefinitionMatch> {
+        val matches = select(
+            """
+            SELECT id, text_length, expression, (
+                SELECT count(*) FROM (
+                    SELECT 1 FROM terms longer
+                    WHERE longer.expression >= m.expression AND longer.expression < m.expression || char(0x10FFFF)
+                    LIMIT ${Config.MAX_COUNTED_HEADWORDS}
+                )
+            )
+            FROM (${selectMatches("t.id, t.text_length, t.expression")}) m
+            """,
+            textFor(query),
+            Config.MAX_COMMON_WORD_CANDIDATES,
+        ) { DefinitionMatch(it.getLong(0), it.getLong(1)) to commonness(it.getText(2), it.getLong(3)) }
+
+        // the most common word gets the shortest length, so matches stay comparable with other dictionaries'
+        val lengths = matches.map { (match, _) -> match.length }
+        val sorted = matches.sortedByDescending { (_, commonness) -> commonness }.map { (match, _) -> match }
+        return sorted.zip(lengths) { match, length -> DefinitionMatch(match.id, length) }.take(limit)
+    }
+
+    private fun textFor(query: DefinitionQuery): String = query.wholeEquivalents?.takeIf { hasWholeEquivalents } ?: query.text
+
+    /** Selects [columns] of the entries `t` that match the full-text query ?1, at most ?2 of them. */
+    private fun selectMatches(columns: String): String {
+        // the index holds these columns, so the search need not read the entries with their definitions
+        val index = if (hasWholeEquivalents) "INDEXED BY terms_text_length" else ""
+        return """
+            SELECT $columns
+            FROM (SELECT rowid FROM glossary_fts WHERE glossary_fts MATCH ?1 LIMIT ${Config.MAX_RANKED_MATCHES}) found
+            CROSS JOIN terms t $index ON t.id = found.rowid
+            ORDER BY t.text_length, t.id
+            LIMIT ?2
+            """
+    }
 
     @Synchronized
     override fun close() {
@@ -156,6 +200,15 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
     companion object {
         private const val TERM_COLUMNS =
             "t.id, t.expression, t.reading, t.definition_tags, t.term_tags, t.rules, t.score, t.sequence, t.glossary"
+
+        /**
+         * Scores how common a word is. Words of two characters start fewer longer ones than single
+         * characters do, but are the usual length in modern Chinese.
+         */
+        private fun commonness(expression: String, longerHeadwords: Long): Double {
+            val isPair = expression.codePointCount(0, expression.length) == 2
+            return ln(1.0 + longerHeadwords) + if (isPair) Config.PAIR_COMMONNESS else 0.0
+        }
 
         private fun SQLiteStatement.readTerm(column: Int) = Term(
             id = getLong(column),
@@ -200,7 +253,9 @@ internal class DictionaryFileWriter(file: File) : Closeable {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
     )
-    private val insertText = connection.prepare("INSERT INTO glossary_fts (rowid, leading, others, extras) VALUES (?, ?, ?, ?)")
+    private val insertText = connection.prepare(
+        "INSERT INTO glossary_fts (rowid, leading, others, extras, whole_leading, whole_others) VALUES (?, ?, ?, ?, ?, ?)",
+    )
 
     // hashes of the defining rows so far
     private val writtenRows = HashSet<Long>()
@@ -254,7 +309,7 @@ internal class DictionaryFileWriter(file: File) : Closeable {
 
     private fun writeText(id: Long, text: GlossaryText) {
         insertText.reset()
-        insertText.bindAll(id, text.leading, text.others, text.extras)
+        insertText.bindAll(id, text.leading, text.others, text.extras, text.wholeLeading, text.wholeOthers)
         insertText.step()
     }
 
@@ -342,7 +397,8 @@ internal class DictionaryFileWriter(file: File) : Closeable {
             // keeps only the index: the text itself is in terms.glossary
             """
             CREATE VIRTUAL TABLE glossary_fts USING fts5(
-                leading, others, extras, content = '', columnsize = 0, tokenize = 'unicode61 remove_diacritics 2'
+                leading, others, extras, whole_leading, whole_others,
+                content = '', columnsize = 0, tokenize = 'unicode61 remove_diacritics 2'
             )
             """,
         )
@@ -351,6 +407,7 @@ internal class DictionaryFileWriter(file: File) : Closeable {
             "CREATE INDEX terms_expression ON terms (expression)",
             "CREATE INDEX terms_reading ON terms (reading) WHERE reading IS NOT NULL",
             "CREATE INDEX terms_sequence ON terms (sequence) WHERE is_form_of = 0",
+            "CREATE INDEX terms_text_length ON terms (id, text_length, expression)",
             "CREATE INDEX term_meta_expression ON term_meta (expression)",
             "CREATE INDEX kanji_character ON kanji (character)",
             "CREATE INDEX kanji_meta_character ON kanji_meta (character)",

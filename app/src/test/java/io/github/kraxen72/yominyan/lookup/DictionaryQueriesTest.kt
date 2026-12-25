@@ -6,8 +6,11 @@ import io.github.kraxen72.yominyan.DictionaryZip.Companion.senses
 import io.github.kraxen72.yominyan.close
 import io.github.kraxen72.yominyan.dictionary.DictionaryArchive
 import io.github.kraxen72.yominyan.dictionary.DictionaryRepository
+import io.github.kraxen72.yominyan.dictionary.GlossaryText
 import io.github.kraxen72.yominyan.dictionary.Languages
 import io.github.kraxen72.yominyan.dictionary.LibraryDatabase
+import io.github.kraxen72.yominyan.dictionary.execute
+import io.github.kraxen72.yominyan.dictionary.openDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -162,6 +165,56 @@ class DictionaryQueriesTest {
         )
 
         assertEquals(listOf("short", "second short", "long"), reverseSearch("kniha"))
+    }
+
+    @Test
+    fun `puts Chinese words that start many others before rare ones with shorter definitions`() {
+        import(
+            DictionaryZip("Test zh-en", "zh", "en")
+                .term("啖", senses("to eat"))
+                .term("吃", senses("to eat, to consume, to absorb"))
+                .term("吃饭", senses("to have a meal"))
+                .term("吃惊", senses("to be startled"))
+                .term("餐桌", senses("a kind of table to eat at")),
+        )
+
+        assertEquals(listOf("吃", "啖", "餐桌"), reverseSearch("eat"))
+    }
+
+    @Test
+    fun `finds whole equivalents of several words, also with punctuation`() {
+        import(
+            DictionaryZip("Phrases", "ru", "en")
+                .term("part", senses("to get up early"))
+                .term("whole", senses("a, b, c, to get up"))
+                .term("apostrophe", senses("don't know")),
+        )
+
+        assertEquals(listOf("whole", "part"), reverseSearch("get up"))
+        assertEquals(listOf("apostrophe"), reverseSearch("don't know"))
+    }
+
+    @Test
+    fun `searches files from before whole equivalents were indexed`() = runBlocking {
+        import(DictionaryZip("Old", "zh", "en").term("late", senses("a, b, c, bank")).term("part", senses("river bank")).term("whole", senses("bank")))
+        val file = File(folder.root, "dictionaries").listFiles()!!.single()
+        openDatabase(file).use { connection ->
+            connection.execute("DROP INDEX terms_text_length")
+            connection.execute("DROP TABLE glossary_fts")
+            connection.execute(
+                """
+                CREATE VIRTUAL TABLE glossary_fts USING fts5(
+                    leading, others, extras, content = '', columnsize = 0, tokenize = 'unicode61 remove_diacritics 2'
+                )
+                """,
+            )
+            for ((id, definition) in listOf(1 to "a, b, c, bank", 2 to "river bank", 3 to "bank")) {
+                val text = GlossaryText.of("[\"$definition\"]", "zh")
+                connection.execute("INSERT INTO glossary_fts (rowid, leading, others, extras) VALUES (?, ?, ?, ?)", id, text.leading, text.others, text.extras)
+            }
+        }
+
+        assertEquals(listOf("whole", "late", "part"), reverseSearch("bank"))
     }
 
     @Test

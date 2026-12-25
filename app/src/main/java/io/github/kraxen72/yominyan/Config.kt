@@ -27,6 +27,15 @@ object Config {
     /** Most matches of one search that are compared by length; a word like "to" matches far more. */
     const val MAX_RANKED_MATCHES = 2_000
 
+    /** Most matches that are compared by how common their headwords are. */
+    const val MAX_COMMON_WORD_CANDIDATES = 200
+
+    /** Headwords that start with a word are counted up to this number. */
+    const val MAX_COUNTED_HEADWORDS = 1_000
+
+    /** What a word of two characters gains when words are compared; found by trying 30 everyday words. */
+    const val PAIR_COMMONNESS = 2.5
+
     // Lookups
 
     /** How long live search waits after the last typed letter. */

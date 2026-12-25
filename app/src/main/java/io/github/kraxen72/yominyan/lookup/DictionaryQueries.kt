@@ -167,7 +167,9 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
         val search = json.decodeFromString<ReverseSearchRequest>(request)
         val dictionaries = select(search.dictionaries)
         val ranked = ReverseSearch(search.forms, search.articles).run(dictionaries.size, search.limit) { index, query, limit ->
-            read(dictionaries[index]) { searchDefinitions(query, limit) }
+            val dictionary = dictionaries[index]
+            val prefersCommonWords = query.wholeEquivalents != null && dictionary.sourceLanguage in LANGUAGES_WITH_COMPOUNDS
+            read(dictionary) { if (prefersCommonWords) searchCommonWords(query, limit) else searchDefinitions(query, limit) }
         }
 
         val idsByDictionary = ranked.groupBy({ it.dictionaryIndex }, { it.id }).entries.toList()
@@ -223,6 +225,9 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
+
+        /** Languages whose common words show in how many longer headwords start with them. */
+        val LANGUAGES_WITH_COMPOUNDS = setOf("zh", "yue")
 
         /**
          * Yomitan expects ids that are unique across dictionaries: the upper bits are the
