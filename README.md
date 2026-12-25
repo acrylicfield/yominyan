@@ -16,7 +16,7 @@ Lookups work offline. Yominyan goes online when you tap an entry's speaker, to f
 
 ## Using it
 
-1. Open Yominyan, go to **Dictionaries** and tap **Import**. Pick one or more Yomitan format 3 zips. Yomitan [lists dictionaries](https://yomitan.wiki/dictionaries/) for each language, such as CC-CEDICT for Chinese.
+1. Open Yominyan, go to **Dictionaries** and tap **Import**. Pick one or more Yomitan format 3 zips. Yomitan [lists dictionaries](https://yomitan.wiki/dictionaries/) for each language, such as CC-CEDICT for Chinese. If a dictionary does not say which languages it covers, Yominyan asks you.
 2. Drag dictionaries into the order you want their definitions to appear.
 3. Select a word in another app and tap **Yominyan**. You can also share text to it, or type in the **Search** tab.
 
@@ -25,7 +25,7 @@ Yominyan picks the language from the script of the selected word:
 | Text | Looked up as |
 | --- | --- |
 | Cyrillic | A Russian headword |
-| Latin letters | A Slovak or English headword, a romanized Japanese word, a Chinese word by its pinyin with tone marks (`nǐ hǎo`), and a word inside Slovak and English definitions. Matches in definitions appear under **Found in definitions**. |
+| Latin letters | A Slovak or English headword, a romanized Japanese word, a Chinese word by its [pinyin](#pinyin), and a word inside Slovak and English definitions. Matches in definitions appear under **Found in definitions**. |
 | Kana and Chinese characters | A Japanese, Chinese or Cantonese headword, including inflected Japanese words. A single character also shows its entry in kanji dictionaries such as KANJIDIC. |
 | Hangul | A Korean headword, including inflected words |
 
@@ -36,6 +36,29 @@ If nothing matches exactly, Yominyan shows similar words. This helps with text f
 To show the popup at the top of the screen, choose **Settings › Popup › Floating card**.
 
 Some words list many inflections, such as "genitive singular". Turn on **Settings › Results › Compact inflections** to fit a long list into two rows that scroll sideways.
+
+### Pinyin
+
+You can type pinyin with tone marks (`nǐ hǎo`), with tone numbers (`ni3hao3`) or without tones (`nihao`). Spaces are optional, and `v` stands for `ü`.
+
+- **One syllable without a tone**, such as `he` or `long`, is looked up as an English word. Add the tone number (`he2`), or switch the chip to **Chinese**.
+- **Without tones**, Yominyan finds words of up to four syllables.
+
+### Coming from Yomitan
+
+| In Yomitan | In Yominyan |
+| --- | --- |
+| Hold Shift over a word | Select the word and tap **Yominyan**. The lookup starts at the beginning of the selection and shows the longest match first, so you can select a whole sentence to look up its first word. |
+| Scan a word inside the popup | Select it in the popup and tap **Yominyan** again. Tap a Chinese character in a headword to look up that character. |
+| Open the search page | Use the **Search** tab. In the popup, the button at the top right opens the same word there. |
+| Set dictionary priorities, or turn a dictionary off | Drag dictionaries by their handle, or use their switch, in **Dictionaries**. |
+| Update a dictionary | Download its newer zip and import it. Yominyan offers to replace the old version and keeps its place in the list. |
+| Install frequency, pitch accent and kanji dictionaries | Import them like any other dictionary. Their data appears in the entries of the words. Frequencies do not change the order of results. |
+| See what a tag means | Tap the tag. |
+| Change the popup's size and look | Choose the popup, the font size and custom CSS in **Settings**. Yomitan's CSS selectors work, because the results use its page. |
+| Move your settings to another device | Use **Settings › Backup**. It does not read Yomitan's settings or its exported dictionary collection, so import the dictionaries' original zips. |
+
+Yominyan has no Anki export, no profiles and no custom audio sources, and it shows a placeholder for images in dictionaries.
 
 ### Listening to words
 
@@ -48,7 +71,7 @@ Tap the speaker of an entry to hear the word. Yominyan looks for a recording whe
 
 These sites receive the word you tapped. Without a recording or a connection, the phone's text-to-speech reads the word. It needs a voice for the language, which you can install in the phone's text-to-speech settings.
 
-A character with several readings, such as 行 (xíng or háng), can sound like another reading than the entry's, because outside Japanese the search uses only the word.
+A Chinese character with several readings, such as 行 (xíng or háng), only plays a recording of the entry's own reading. When there is none, the phone reads the character and may choose another reading.
 
 ### Updates
 
