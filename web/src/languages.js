@@ -19,6 +19,8 @@ const LETTER = /[\p{Letter}\p{Letter_Number}]/gu;
  * @property {'word'|'letter'} scanning where Yomitan may cut the text to find shorter matches
  * @property {boolean} [isRomanized] whether text in Latin letters may also be the reading of a word, as
  *   "neko" and "nǐ hǎo"
+ * @property {(text: string) => string[]} [getSpellings] the ways dictionaries may write a reading in Latin
+ *   letters; without it, only the text as it is
  * @property {boolean} [hasCharacterEntries] whether dictionaries describe its single characters
  * @property {boolean} [hasKanaReadings] whether words can also be written the way they are read, as
  *   "切手" and "きって"
@@ -60,7 +62,17 @@ export const LANGUAGES = [
         hasKanaReadings: true,
         misreadings: MISREADINGS.ja,
     },
-    {code: 'zh', yomitanId: 'zh', voice: 'zh-CN', direction: 'fromChinese', script: HAN, scanning: 'letter', isRomanized: true, hasCharacterEntries: true},
+    {
+        code: 'zh',
+        yomitanId: 'zh',
+        voice: 'zh-CN',
+        direction: 'fromChinese',
+        script: HAN,
+        scanning: 'letter',
+        isRomanized: true,
+        getSpellings: getPinyinSpellings,
+        hasCharacterEntries: true,
+    },
     {code: 'yue', yomitanId: 'yue', voice: 'yue-HK', direction: 'fromChinese', script: HAN, scanning: 'letter', hasCharacterEntries: true},
     {code: 'ko', yomitanId: 'ko', voice: 'ko', direction: 'fromKorean', script: /\p{Script=Hangul}/u, scanning: 'letter'},
 ];
@@ -85,6 +97,21 @@ export function detectLanguages(text) {
     });
     const highest = Math.max(...counts);
     return LANGUAGES.filter(({script}, i) => (highest === 0 ? script === LATIN : counts[i] === highest));
+}
+
+/**
+ * The ways a dictionary may write a text in pinyin. CC-CEDICT joins the syllables of a word, puts an
+ * apostrophe before one that starts with a vowel, and capitalizes names: "nǐhǎo", "Xī'ān".
+ *
+ * @param {string} text
+ * @returns {string[]} the text itself first
+ */
+function getPinyinSpellings(text) {
+    const withApostrophes = text.replaceAll('’', '\'').replace(/ (?=[aāáǎàoōóǒòeēéěè])/gi, '\'');
+    const joined = withApostrophes.replaceAll(' ', '');
+    const lowerCase = joined.toLowerCase();
+    const capitalized = lowerCase.charAt(0).toUpperCase() + lowerCase.slice(1);
+    return [...new Set([text, joined, lowerCase, capitalized])];
 }
 
 /** @param {string} text */

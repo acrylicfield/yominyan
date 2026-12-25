@@ -265,14 +265,31 @@ describe('lookup from Japanese, Chinese and Korean', () => {
         });
     }
 
-    it('finds a Chinese word by its pinyin, without similar words', async () => {
-        const page = openPage([{...CHINESE_ENGLISH, terms: [term('你好', ['hello'], {reading: 'nǐ hǎo'}), term('呢', ['ni (particle)'])]}]);
+    for (const [text, expression, reading] of [
+        ['nǐ hǎo', '你好', 'nǐ hǎo'],
+        ['nǐ hǎo', '你好', 'nǐhǎo'],
+        ['Nǐ hǎo', '你好', 'nǐhǎo'],
+        ['běijīng', '北京', 'Běijīng'],
+        ['Xī Ān', '西安', 'Xī\'ān'],
+        ['nǚ’ér', '女儿', 'nǚ\'ér'],
+    ]) {
+        it(`finds ${expression} by ${text} when the dictionary writes ${reading}, without similar words`, async () => {
+            const page = openPage([{...CHINESE_ENGLISH, terms: [term(expression, ['meaning'], {reading}), term('呢', ['ni (particle)'])]}]);
 
-        await page.lookup('nǐ hǎo');
+            await page.lookup(text);
 
-        assert.deepEqual(page.headwords('dictionary-entries'), ['你好']);
-        assert.deepEqual(page.headwords('definition-matches'), []);
-        assert.equal(page.document.getElementById('similar-words').hidden, true);
+            assert.deepEqual(page.headwords('dictionary-entries'), [expression]);
+            assert.deepEqual(page.headwords('definition-matches'), []);
+            assert.equal(page.document.getElementById('similar-words').hidden, true);
+        });
+    }
+
+    it('shows the whole word before its first syllable for pinyin, when Chinese is chosen', async () => {
+        const page = openPage([{...CHINESE_ENGLISH, terms: [term('你', ['you'], {reading: 'nǐ'}), term('你好', ['hello'], {reading: 'nǐhǎo'})]}]);
+
+        await page.lookup('nǐ hǎo', 'fromChinese');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['你好', '你']);
     });
 
     it('finds a Chinese word by an English one, in definitions and as a headword', async () => {

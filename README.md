@@ -26,7 +26,7 @@ Yominyan picks the language from the script of the selected word:
 | Text | Looked up as |
 | --- | --- |
 | Cyrillic | A Russian headword |
-| Latin letters | A Slovak or English headword, a romanized Japanese word, a Chinese word by its pinyin as the dictionary writes it (`nǐ hǎo`), and a word inside Slovak and English definitions. Matches in definitions appear under **Found in definitions**. |
+| Latin letters | A Slovak or English headword, a romanized Japanese word, a Chinese word by its pinyin with tone marks (`nǐ hǎo`), and a word inside Slovak and English definitions. Matches in definitions appear under **Found in definitions**. |
 | Kana and Chinese characters | A Japanese, Chinese or Cantonese headword, including inflected Japanese words. A single character also shows its entry in kanji dictionaries such as KANJIDIC. |
 | Hangul | A Korean headword, including inflected words |
 

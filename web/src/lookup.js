@@ -89,9 +89,10 @@ export class Lookup {
         const definitionDictionaries = searchesDefinitions ? this._dictionaries.filter(({targetLanguage}) => codes.has(targetLanguage)) : [];
         const hasDictionaries = definitionDictionaries.length > 0 || this._dictionaries.some(({sourceLanguage}) => codes.has(sourceLanguage));
 
-        const headwords = await this._findHeadwords(query, languages);
-        const romanized = direction === 'auto' && searchesDefinitions ? await this._findRomanized(query) : [];
-        headwords.push(...romanized);
+        const romanized = await this._findRomanized(query, direction === 'auto' ? LANGUAGES : languages);
+        const romanizedKeys = new Set(romanized.map(({entry}) => getHeadwordKey(entry)));
+        const otherHeadwords = (await this._findHeadwords(query, languages)).filter(({entry}) => !romanizedKeys.has(getHeadwordKey(entry)));
+        const headwords = [...romanized, ...otherHeadwords];
         const results = {headwords, ...await this._findInDefinitions(query, languages, definitionDictionaries, headwords)};
 
         // a text that spells out a word, such as "nǐ hǎo", was not misread
@@ -202,9 +203,18 @@ export class Lookup {
      * Finds words that the whole text spells in Latin letters, such as "neko" and "nǐ hǎo". Shorter
      * matches are left out, because the start of nearly every English word is a Japanese syllable.
      */
-    async _findRomanized(query) {
-        const results = await this._findHeadwords(query, LANGUAGES.filter(({isRomanized}) => isRomanized));
-        return results.filter(({entry}) => entry.maxOriginalTextLength === query.length);
+    async _findRomanized(query, languages) {
+        const isLatin = detectLanguages(query).some(({direction}) => REVERSE_DIRECTIONS.has(direction));
+        if (!isLatin) { return []; }
+
+        const results = [];
+        for (const language of languages.filter(({isRomanized}) => isRomanized)) {
+            for (const spelling of language.getSpellings?.(query) ?? [query]) {
+                const headwords = await this._findHeadwords(spelling, [language]);
+                results.push(...headwords.filter(({entry}) => entry.maxOriginalTextLength === spelling.length));
+            }
+        }
+        return results;
     }
 
     /** Finds the entries of kanji and hanzi dictionaries for each character of the text. */
