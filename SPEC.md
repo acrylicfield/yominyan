@@ -183,7 +183,8 @@ Each entry has Yomitan's speaker button. It plays the first recording that Yomit
 - Respect system font scale (`WebSettings.textZoom` from `Configuration.fontScale`).
 - **Cat theme stays light:**
   - Cat app icon (adaptive + monochrome themed icon); a neutral placeholder is fine, the owner will replace it.
-  - Cat in empty states.
+  - Cat in empty states, on the start screen, and next to a running import, where it nods.
+  - Tapping a tab plays a short animation: the magnifier passes over a cat, the book grows a tail, a paw spins the gear.
   - Optional tiny cat glyph next to the title.
   - No cat puns in functional labels other than empty states.
 - Keep it lean: no onboarding carousel, no tips, no splash beyond the system one.
