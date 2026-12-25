@@ -28,6 +28,15 @@ data class Dictionary(
     val indexJson: String = "{}",
 )
 
+/**
+ * Finds the imported dictionary that another version of the same one replaces. Some titles contain
+ * the date, such as "CC-CEDICT [2026-12-24]"; the address for updates stays the same.
+ */
+fun List<Dictionary>.findOtherVersion(index: DictionaryIndex): Dictionary? =
+    find { it.title == index.title } ?: index.indexUrl?.let { url ->
+        find { dictionaryJson.decodeFromString<DictionaryIndex>(it.indexJson).indexUrl == url }
+    }
+
 /** The language pair of a dictionary, as ISO codes such as `ru`. */
 data class Languages(val source: String, val target: String)
 
@@ -41,6 +50,7 @@ data class DictionaryIndex(
     val author: String? = null,
     val sourceLanguage: String? = null,
     val targetLanguage: String? = null,
+    val indexUrl: String? = null,
 ) {
     /** The term bank format; old dictionaries call it `version`. */
     val formatVersion: Int? get() = format ?: oldFormat

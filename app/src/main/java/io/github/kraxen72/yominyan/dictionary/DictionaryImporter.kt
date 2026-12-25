@@ -17,7 +17,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.text.Normalizer
 import java.util.zip.ZipEntry
-import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
 /** A term bank row on its way into the database. [text] is null for a form-of entry. */
@@ -73,6 +72,22 @@ class DictionaryArchive(private val file: File) {
 
     fun readStyles(): String = open { zip -> zip.readText("styles.css").orEmpty() }
 
+    /** Guesses the languages from the first entries, for a dictionary whose `index.json` does not name them. */
+    fun guessLanguages(): LanguageGuess = open { zip ->
+        val terms = zip.getEntry("term_bank_1.json")
+        val bank = terms ?: zip.getEntry("kanji_bank_1.json") ?: return LanguageGuess()
+        try {
+            JsonReader(zip.getInputStream(bank).bufferedReader()).use { reader ->
+                guessLanguages(reader.readSamples { if (terms != null) readTermSample() else readKanjiSample() })
+            }
+        } catch (_: IOException) {
+            // the import itself reports a damaged bank
+            LanguageGuess()
+        } catch (_: IllegalStateException) {
+            LanguageGuess()
+        }
+    }
+
     /**
      * Writes the dictionary's terms, kanji, frequencies and tags into a new database at [target]. On
      * failure or cancellation, the caller deletes the incomplete [target].
@@ -109,14 +124,20 @@ class DictionaryArchive(private val file: File) {
     private inline fun <T> open(block: (ZipFile) -> T): T {
         val zip = try {
             ZipFile(file)
-        } catch (error: ZipException) {
+        } catch (error: IOException) {
             throw ImportException.NotADictionary(error)
         }
         return zip.use(block)
     }
 
-    private fun ZipFile.readText(name: String): String? =
-        getEntry(name)?.let { entry -> getInputStream(entry).bufferedReader().use { it.readText() } }
+    private fun ZipFile.readText(name: String): String? {
+        val entry = getEntry(name) ?: return null
+        return try {
+            getInputStream(entry).bufferedReader().use { it.readText() }
+        } catch (error: IOException) {
+            throw ImportException.Damaged(name, error)
+        }
+    }
 
     private companion object {
         /** `term_bank_1.json` and so on. */
@@ -192,6 +213,33 @@ private suspend fun <T> JsonReader.readRows(batches: SendChannel<Rows>, wrap: (L
     }
     endArray()
     if (batch.isNotEmpty()) batches.send(wrap(batch))
+}
+
+/** Reads the first rows of a bank. */
+private fun JsonReader.readSamples(readRow: JsonReader.() -> LanguageSample): List<LanguageSample> = buildList {
+    beginArray()
+    while (size < Config.LANGUAGE_SAMPLE_SIZE && hasNext()) {
+        beginArray()
+        add(readRow())
+        while (hasNext()) skipValue()
+        endArray()
+    }
+}
+
+private fun JsonReader.readTermSample(): LanguageSample {
+    val expression = nextString()
+    val reading = nextString()
+    // the tags, the rules and the score
+    repeat(3) { skipValue() }
+    val text = GlossaryText.of(nextJson(), sourceLanguage = null)
+    return LanguageSample(expression, reading, "${text.leading} ${text.others}")
+}
+
+private fun JsonReader.readKanjiSample(): LanguageSample {
+    val character = nextString()
+    val readings = nextString() + " " + nextString()
+    skipValue()
+    return LanguageSample(character, readings, definitions = nextJson())
 }
 
 /** `[expression, reading, definitionTags, rules, score, definitions, sequence, termTags]` */

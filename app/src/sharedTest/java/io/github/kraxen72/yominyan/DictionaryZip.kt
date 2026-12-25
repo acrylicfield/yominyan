@@ -11,6 +11,7 @@ class DictionaryZip(private val title: String, private val source: String?, priv
     private val files = linkedMapOf<String, String>()
     private var format = 3
     private var revision = "1"
+    private var indexUrl: String? = null
 
     fun term(
         expression: String,
@@ -33,10 +34,14 @@ class DictionaryZip(private val title: String, private val source: String?, priv
 
     fun revision(revision: String) = apply { this.revision = revision }
 
+    /** The address where a dictionary's newer versions are described. */
+    fun indexUrl(url: String) = apply { this.indexUrl = url }
+
     fun writeTo(file: File): File {
         val languages = listOfNotNull(
             source?.let { """"sourceLanguage":"$it"""" },
             target?.let { """"targetLanguage":"$it"""" },
+            indexUrl?.let { """"indexUrl":"$it"""" },
         )
         val index = listOf(""""title":"$title"""", """"revision":"$revision"""", """"format":$format""") + languages
 

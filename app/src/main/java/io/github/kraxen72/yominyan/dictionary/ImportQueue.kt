@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,8 +50,9 @@ data class ImportError(val kind: Kind, val detail: String = "") {
 /**
  * Something to ask before an import.
  *
- * @property replaced the imported dictionary with the same title, if any
+ * @property replaced the imported version of the same dictionary, if any
  * @property languages the languages the file or [replaced] names; null when the user must choose
+ * @property suggestion what to select at first when the user must choose
  */
 class ImportQuestion internal constructor(
     val title: String,
@@ -59,6 +60,7 @@ class ImportQuestion internal constructor(
     val replaced: Dictionary?,
     val languages: Languages?,
     internal val file: File,
+    val suggestion: LanguageGuess = LanguageGuess(),
 )
 
 /**
@@ -75,6 +77,9 @@ class ImportQueue(private val context: Context, private val dictionaries: Dictio
     private val openQuestions = MutableStateFlow<List<ImportQuestion>>(emptyList())
     private val rejectedFiles = MutableStateFlow<List<ImportStatus>>(emptyList())
 
+    // failed imports the user removed from the list while others are still on it
+    private val dismissedImports = MutableStateFlow<Set<UUID>>(emptySet())
+
     /** Questions the user has yet to answer, in order. */
     val questions: StateFlow<List<ImportQuestion>> = openQuestions.asStateFlow()
 
@@ -83,7 +88,9 @@ class ImportQueue(private val context: Context, private val dictionaries: Dictio
 
     /** The imports that run, wait or failed. */
     val imports: Flow<List<ImportStatus>> by lazy {
-        workManager.getWorkInfosByTagFlow(ImportWorker.TAG).map { works -> works.mapNotNull(ImportWorker::statusOf) }
+        workManager.getWorkInfosByTagFlow(ImportWorker.TAG).combine(dismissedImports) { works, dismissed ->
+            works.mapNotNull(ImportWorker::statusOf).filterNot { it.id in dismissed }
+        }
     }
 
     init {
@@ -104,29 +111,30 @@ class ImportQueue(private val context: Context, private val dictionaries: Dictio
         } catch (error: IOException) {
             reject(name, ImportError(ImportError.Kind.Unreadable), error)
             return
-        } catch (error: SecurityException) {
-            reject(name, ImportError(ImportError.Kind.Unreadable), error)
-            return
         }
 
+        val archive = DictionaryArchive(file)
         val index = try {
-            withContext(Dispatchers.IO) { DictionaryArchive(file).readIndex() }.fields
+            withContext(Dispatchers.IO) { archive.readIndex() }.fields
         } catch (error: ImportException) {
             file.delete()
             reject(name, ImportError.of(error), error)
             return
         }
 
-        val replaced = dictionaries.load().find { it.title == index.title }
+        val replaced = dictionaries.load().findOtherVersion(index)
         val source = index.sourceLanguage ?: replaced?.sourceLanguage
         val target = index.targetLanguage ?: replaced?.targetLanguage
         val languages = if (source != null && target != null) Languages(source, target) else null
 
         if (replaced == null && languages != null) {
             enqueue(index.title, file, languages)
-        } else {
-            openQuestions.update { it + ImportQuestion(index.title, index.revision, replaced, languages, file) }
+            return
         }
+
+        val guess = if (languages == null) withContext(Dispatchers.IO) { archive.guessLanguages() } else LanguageGuess()
+        val suggestion = LanguageGuess(source ?: guess.source, target ?: guess.target)
+        openQuestions.update { it + ImportQuestion(index.title, index.revision, replaced, languages, file, suggestion) }
     }
 
     /** Imports the file the question is about. */
@@ -144,7 +152,17 @@ class ImportQueue(private val context: Context, private val dictionaries: Dictio
     /** Stops an import, or removes a failed one from the list. */
     fun dismiss(status: ImportStatus) {
         rejectedFiles.update { it - status }
-        if (status.state is ImportStatus.State.Failed) workManager.pruneWork() else workManager.cancelWorkById(status.id)
+        if (status.state !is ImportStatus.State.Failed) {
+            workManager.cancelWorkById(status.id)
+            return
+        }
+
+        dismissedImports.update { it + status.id }
+        scope.launch {
+            // WorkManager can only forget all finished imports at once
+            val hasOtherFailures = imports.first().any { it.state is ImportStatus.State.Failed }
+            if (!hasOtherFailures) workManager.pruneWork()
+        }
     }
 
     private fun enqueue(title: String, file: File, languages: Languages) {
@@ -177,7 +195,8 @@ class ImportQueue(private val context: Context, private val dictionaries: Dictio
             input.use { from -> file.outputStream().use(from::copyTo) }
         } catch (error: Exception) {
             file.delete()
-            throw error
+            // the other app's file provider can fail in any way
+            throw error as? IOException ?: IOException(error)
         }
         return file
     }
@@ -186,7 +205,7 @@ class ImportQueue(private val context: Context, private val dictionaries: Dictio
         val columns = arrayOf(android.provider.OpenableColumns.DISPLAY_NAME)
         val name = try {
             context.contentResolver.query(uri, columns, null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-        } catch (_: SecurityException) {
+        } catch (_: RuntimeException) {
             null
         }
         return name ?: uri.lastPathSegment ?: uri.toString()

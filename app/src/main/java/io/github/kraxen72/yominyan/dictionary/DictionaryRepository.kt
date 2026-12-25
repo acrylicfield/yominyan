@@ -57,13 +57,15 @@ class DictionaryRepository(
     }
 
     /**
-     * Imports a dictionary and adds it to the end of the list. A dictionary with the same title is
+     * Imports a dictionary and adds it to the end of the list. Another version of the dictionary is
      * replaced once the new one is complete; the new one takes over its place and enabled state.
      * A failed or cancelled import changes nothing.
      *
      * @throws ImportException when the archive cannot be imported
      */
     suspend fun import(archive: DictionaryArchive, languages: Languages, onProgress: (Float) -> Unit = {}): Dictionary {
+        // the list loads after leftovers are deleted, and the new file must not count as one
+        load()
         val index = archive.readIndex()
         val styles = archive.readStyles()
 
@@ -86,24 +88,21 @@ class DictionaryRepository(
                 indexJson = index.json,
             )
             // past this point the import is done, so a late cancellation must not split it
-            return withContext(NonCancellable) { add(imported, newFile) }
+            return withContext(NonCancellable) { add(imported, index.fields, newFile) }
         } finally {
             newFile.delete()
         }
     }
 
-    /** What a new import takes over from the dictionary with the same title. */
-    private class Replaced(val id: Long, val position: Long, val enabled: Boolean)
-
-    private suspend fun add(imported: Dictionary, newFile: File): Dictionary {
-        var replaced: Replaced? = null
+    private suspend fun add(imported: Dictionary, index: DictionaryIndex, newFile: File): Dictionary {
+        var replaced: Dictionary? = null
         val id = database.access { connection ->
             connection.transaction {
-                replaced = connection.findByTitle(imported.title)
+                replaced = connection.readDictionaries().findOtherVersion(index)
+                val position = replaced?.let { connection.positionOf(it.id) } ?: connection.nextPosition()
                 replaced?.let { connection.execute("DELETE FROM dictionaries WHERE id = ?", it.id) }
 
                 val enabled = replaced?.enabled ?: true
-                val position = replaced?.position ?: connection.nextPosition()
                 val newId = connection.insert(imported.copy(enabled = enabled), position)
                 if (!newFile.renameTo(fileOf(newId))) throw IOException("Cannot move the imported dictionary into place")
                 newId
@@ -114,10 +113,8 @@ class DictionaryRepository(
         return reload().first { it.id == id }
     }
 
-    private fun SQLiteConnection.findByTitle(title: String): Replaced? =
-        query("SELECT id, position, enabled FROM dictionaries WHERE title = ?", title) {
-            Replaced(id = it.getLong(0), position = it.getLong(1), enabled = it.getLong(2) == 1L)
-        }.firstOrNull()
+    private fun SQLiteConnection.positionOf(id: Long): Long =
+        query("SELECT position FROM dictionaries WHERE id = ?", id) { it.getLong(0) }.single()
 
     private fun SQLiteConnection.nextPosition(): Long =
         query("SELECT ifnull(max(position) + 1, 0) FROM dictionaries") { it.getLong(0) }.single()
@@ -162,32 +159,32 @@ class DictionaryRepository(
     }
 
     private suspend fun reload(): List<Dictionary> {
-        val loaded = database.access { connection ->
-            connection.query(
-                """
-                SELECT id, title, revision, source_language, target_language, enabled, term_count, frequency_count,
-                    kanji_count, kanji_frequency_count, styles, index_json
-                FROM dictionaries ORDER BY position, id
-                """,
-            ) {
-                Dictionary(
-                    id = it.getLong(0),
-                    title = it.getText(1),
-                    revision = it.getText(2),
-                    sourceLanguage = it.getText(3),
-                    targetLanguage = it.getText(4),
-                    enabled = it.getLong(5) == 1L,
-                    termCount = it.getLong(6),
-                    frequencyCount = it.getLong(7),
-                    kanjiCount = it.getLong(8),
-                    kanjiFrequencyCount = it.getLong(9),
-                    styles = it.getText(10),
-                    indexJson = it.getText(11),
-                )
-            }
-        }
+        val loaded = database.access { it.readDictionaries() }
         current.value = loaded
         return loaded
+    }
+
+    private fun SQLiteConnection.readDictionaries(): List<Dictionary> = query(
+        """
+        SELECT id, title, revision, source_language, target_language, enabled, term_count, frequency_count,
+            kanji_count, kanji_frequency_count, styles, index_json
+        FROM dictionaries ORDER BY position, id
+        """,
+    ) {
+        Dictionary(
+            id = it.getLong(0),
+            title = it.getText(1),
+            revision = it.getText(2),
+            sourceLanguage = it.getText(3),
+            targetLanguage = it.getText(4),
+            enabled = it.getLong(5) == 1L,
+            termCount = it.getLong(6),
+            frequencyCount = it.getLong(7),
+            kanjiCount = it.getLong(8),
+            kanjiFrequencyCount = it.getLong(9),
+            styles = it.getText(10),
+            indexJson = it.getText(11),
+        )
     }
 
     /** Deletes files of imports and deletions that the end of the app's process interrupted. */

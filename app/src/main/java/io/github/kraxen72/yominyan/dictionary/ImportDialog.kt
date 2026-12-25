@@ -15,21 +15,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import io.github.kraxen72.yominyan.R
 
 /** Asks what an import needs to know: whether to replace a dictionary, or its languages. */
 @Composable
 fun ImportDialog(question: ImportQuestion, onAccept: (Languages) -> Unit, onDecline: () -> Unit) {
-    var source by remember(question) { mutableStateOf(question.languages?.source.orEmpty()) }
-    var target by remember(question) { mutableStateOf(question.languages?.target.orEmpty()) }
+    var source by remember(question) { mutableStateOf((question.languages?.source ?: question.suggestion.source).orEmpty()) }
+    var target by remember(question) { mutableStateOf((question.languages?.target ?: question.suggestion.target).orEmpty()) }
     val replaced = question.replaced
 
     AlertDialog(
         onDismissRequest = onDecline,
+        // a tap beside the dialog would drop the file the user has just chosen
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = {
             val title = when (replaced) {
                 null -> stringResource(R.string.import_languages_title)
-                else -> stringResource(R.string.import_replace_title, question.title)
+                else -> stringResource(R.string.import_replace_title, replaced.title)
             }
             Text(title)
         },

@@ -247,6 +247,51 @@ class DictionaryImportTest {
     }
 
     @Test
+    fun `replaces an older version whose title has another date`() = runBlocking {
+        fun version(date: String, url: String = "https://example.org/index.json") =
+            DictionaryZip("Dated [$date]", "ru", "sk").revision(date).indexUrl(url).term("кот", "\"kocúr\"")
+        import(version("2026-11-01"))
+        import(DictionaryZip.russianSlovak())
+
+        import(version("2026-12-24"))
+        import(version("2026-12-25", url = "https://example.org/other.json"))
+
+        assertEquals(listOf("Dated [2026-12-24]", "Test ru-sk", "Dated [2026-12-25]"), titles())
+    }
+
+    @Test
+    fun `guesses the languages of a dictionary that does not name them`() {
+        fun guess(vararg entries: Pair<String, String>, definition: String = "\"definition of it\""): LanguageGuess {
+            val zip = DictionaryZip("No languages", null, null)
+            for ((expression, reading) in entries) zip.term(expression, definition, reading = reading)
+            return DictionaryArchive(zip.writeTo(folder.newFile())).guessLanguages()
+        }
+
+        assertEquals(LanguageGuess("zh", "en"), guess("110" to "yāoyāolíng", "你好" to "nǐhǎo"))
+        assertEquals(LanguageGuess("zh", "en"), guess("准考证" to "ㄓㄨㄣˇㄎㄠˇㄓㄥˋ"))
+        assertEquals(LanguageGuess("yue", "en"), guess("一件" to "jat1 gin6"))
+        assertEquals(LanguageGuess("ja", "en"), guess("猫" to "ねこ"))
+        assertEquals(LanguageGuess("zh", null), guess("你好" to "nǐhǎo", definition = "\"打招呼的话\""))
+        assertEquals(LanguageGuess("ru", null), guess("книга" to ""))
+        assertEquals(LanguageGuess(), guess("猫" to ""))
+        assertEquals(LanguageGuess(), DictionaryArchive(DictionaryZip("Empty", null, null).writeTo(folder.newFile())).guessLanguages())
+    }
+
+    @Test
+    fun `calls a file damaged when its description cannot be unpacked`() {
+        val file = DictionaryZip("Damaged", "ru", "sk").writeTo(folder.newFile())
+        val bytes = file.readBytes()
+        // the data of the only entry follows its 30-byte header and its name
+        val start = 30 + "index.json".length
+        for (i in start until start + 20) bytes[i] = -1
+        file.writeBytes(bytes)
+
+        val error = assertThrows(ImportException.Damaged::class.java) { DictionaryArchive(file).readIndex() }
+
+        assertEquals("index.json", error.part)
+    }
+
+    @Test
     fun `keeps order, languages and state after a restart, and deletes leftovers`() = runBlocking {
         val first = import(DictionaryZip.russianSlovak())
         val second = import(DictionaryZip.russianEnglish(), Languages("ru", "en"))

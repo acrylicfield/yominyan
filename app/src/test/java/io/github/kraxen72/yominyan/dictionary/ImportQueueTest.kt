@@ -114,6 +114,19 @@ class ImportQueueTest {
     }
 
     @Test
+    fun `dismisses one failed import and keeps the others`() {
+        fun failed() = runBlocking { withTimeout(1_000) { app.imports.imports.first() } }.filter { it.state is ImportStatus.State.Failed }
+        for (title in listOf("First", "Second")) add(DictionaryZip(title, "ru", "sk").file("term_bank_1.json", "[[1]]"))
+        runMainThreadUntil { failed().size == 2 }
+
+        app.imports.dismiss(failed().first { it.title == "First" })
+
+        runMainThreadUntil { failed().map { it.title } == listOf("Second") }
+        app.imports.dismiss(failed().single())
+        runMainThreadUntil { failed().isEmpty() }
+    }
+
+    @Test
     fun `compares numeric revisions by number and others as text`() {
         assertEquals(RevisionOrder.Newer, compareRevisions("2026.12.13", "2026.9.30"))
         assertEquals(RevisionOrder.Older, compareRevisions("1.9", "1.10"))

@@ -13,6 +13,9 @@ object Config {
     /** Terms read ahead of the database, and written to it, at a time. */
     const val IMPORT_BATCH_SIZE = 2_000
 
+    /** Entries read to guess the languages of a dictionary that does not name them. */
+    const val LANGUAGE_SAMPLE_SIZE = 200
+
     // Search in definitions
 
     /** The first equivalents of an entry, which a match prefers over later ones. */
