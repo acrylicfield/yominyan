@@ -174,6 +174,7 @@ publish() {
 	fi
 
 	./gradlew testDebugUnitTest lintDebug
+	npm test --prefix web
 	# a failed build must not leave the new version behind, or the next run refuses to start
 	trap 'git checkout --quiet -- "$VERSION_FILE"' EXIT
 	sed -i "s/^version=.*/version=$version/" "$VERSION_FILE"

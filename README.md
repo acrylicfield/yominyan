@@ -132,7 +132,7 @@ To show another screen, change `ReadmeScreenshots.kt` and the list in `scripts/s
 `pnpm release` does the following:
 
 1. Lists the commits since the last release as release notes and opens them in `$EDITOR`.
-2. Runs the app's tests and lint, sets the version in `version.properties` and builds the signed APK.
+2. Runs the tests of the app and the results page, and lint. Then it sets the version in `version.properties` and builds the signed APK.
 3. Commits and tags the version.
 4. Asks for confirmation, then pushes and publishes the release with the GitHub CLI. The notes on GitHub start with a button that downloads this release's APK. The release also gets an `update.json`, from which installed copies learn about the new version and its notes.
 5. Compares the button's link with the address of the uploaded APK, and fails when they differ.
