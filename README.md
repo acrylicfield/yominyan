@@ -11,7 +11,7 @@ Yominyan works without network access and does not request the `INTERNET` permis
 
 ## Using it
 
-1. Open Yominyan, go to **Dictionaries** and tap **Import**. Pick one or more Yomitan format 3 zips.
+1. Open Yominyan, go to **Dictionaries** and tap **Import**. Pick one or more Yomitan format 3 zips. Yomitan [lists dictionaries](https://yomitan.wiki/dictionaries/) for each language, such as CC-CEDICT for Chinese.
 2. Drag dictionaries into the order you want their definitions to appear.
 3. Select a word in another app and tap **Yominyan**. You can also share text to it, or type in the **Search** tab.
 
@@ -20,7 +20,7 @@ Yominyan picks the language from the script of the selected word:
 | Text | Looked up as |
 | --- | --- |
 | Cyrillic | A Russian headword |
-| Latin letters | A Slovak or English headword, a romanized Japanese word, and a word inside Slovak and English definitions. Matches in definitions appear under **Found in definitions**. |
+| Latin letters | A Slovak or English headword, a romanized Japanese word, a Chinese word by its pinyin as the dictionary writes it (`nǐ hǎo`), and a word inside Slovak and English definitions. Matches in definitions appear under **Found in definitions**. |
 | Kana and Chinese characters | A Japanese, Chinese or Cantonese headword, including inflected Japanese words. A single character also shows its entry in kanji dictionaries such as KANJIDIC. |
 | Hangul | A Korean headword, including inflected words |
 

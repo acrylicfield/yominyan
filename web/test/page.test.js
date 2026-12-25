@@ -231,6 +231,45 @@ describe('lookup from Japanese, Chinese and Korean', () => {
         assert.deepEqual(page.texts('.definition-item .gloss-content'), ['college']);
     });
 
+    for (const [text, dictionary] of [
+        ['AA制', CHINESE_ENGLISH],
+        ['卡拉OK', CHINESE_ENGLISH],
+        ['T恤', CHINESE_ENGLISH],
+        ['〇', CHINESE_ENGLISH],
+        ['CD屋', JAPANESE_ENGLISH],
+    ]) {
+        it(`finds ${text}, which has few or no East Asian letters`, async () => {
+            const page = openPage([{...dictionary, terms: [term(text, ['meaning'])]}]);
+
+            await page.lookup(text);
+
+            assert.deepEqual(page.headwords('dictionary-entries'), [text]);
+            assert.equal(page.document.getElementById('similar-words').hidden, true);
+        });
+    }
+
+    it('finds a Chinese word by its pinyin, without similar words', async () => {
+        const page = openPage([{...CHINESE_ENGLISH, terms: [term('你好', ['hello'], {reading: 'nǐ hǎo'}), term('呢', ['ni (particle)'])]}]);
+
+        await page.lookup('nǐ hǎo');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['你好']);
+        assert.deepEqual(page.headwords('definition-matches'), []);
+        assert.equal(page.document.getElementById('similar-words').hidden, true);
+    });
+
+    it('finds a Chinese word by an English one, in definitions and as a headword', async () => {
+        const page = openPage([
+            {...CHINESE_ENGLISH, terms: [term('书', ['book'], {reading: 'shū'})]},
+            {title: 'en-zh', revision: '1', sourceLanguage: 'en', targetLanguage: 'zh', terms: [term('book', ['书'], {rules: 'n'})]},
+        ]);
+
+        await page.lookup('books');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['book']);
+        assert.deepEqual(page.headwords('definition-matches'), ['书']);
+    });
+
     it('finds the dictionary form of an inflected Korean verb', async () => {
         const page = openPage(EAST_ASIAN_DICTIONARIES);
 
