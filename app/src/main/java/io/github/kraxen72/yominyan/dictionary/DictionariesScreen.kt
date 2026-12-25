@@ -1,6 +1,12 @@
 package io.github.kraxen72.yominyan.dictionary
 
 import androidx.annotation.PluralsRes
+import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,11 +34,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -228,6 +238,7 @@ private fun ImportProgress(status: ImportStatus, onDismiss: () -> Unit) {
     val failed = state is ImportStatus.State.Failed
 
     Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!failed) ReadingCat(isReading = state != ImportStatus.State.Waiting, Modifier.padding(end = 12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(status.title, style = MaterialTheme.typography.bodyLarge)
             Text(
@@ -248,6 +259,32 @@ private fun ImportProgress(status: ImportStatus, onDismiss: () -> Unit) {
         ImportStatus.State.Finishing -> LinearProgressIndicator(Modifier.fillMaxWidth())
         ImportStatus.State.Waiting, is ImportStatus.State.Failed -> Unit
     }
+}
+
+/** The cat with its dictionary, nodding along while it reads. */
+@Composable
+private fun ReadingCat(isReading: Boolean, modifier: Modifier) {
+    val nod = if (isReading) {
+        rememberInfiniteTransition(label = "reading").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1_200, easing = EaseInOut), RepeatMode.Reverse),
+            label = "nod",
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
+
+    Icon(
+        painterResource(R.drawable.ic_cat),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = modifier.size(40.dp).graphicsLayer {
+            transformOrigin = TransformOrigin(0.5f, 0.9f)
+            rotationZ = -4f * nod.value
+            translationY = 1.5.dp.toPx() * nod.value
+        },
+    )
 }
 
 @Composable

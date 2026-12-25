@@ -1,0 +1,5 @@
+<resources>
+    <!-- primary and surface of the dark palette in Colors.kt -->
+    <color name="splash_cat">#FFFFB0CA</color>
+    <color name="splash_background">#FF191114</color>
+</resources>

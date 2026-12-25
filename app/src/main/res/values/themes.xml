@@ -1,5 +1,8 @@
-<resources>
-    <style name="Theme.Yominyan" parent="android:Theme.Material.Light.NoActionBar" />
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.Yominyan" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_splash</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_background</item>
+    </style>
 
     <!-- the popup draws its own card or sheet over the app it was opened from -->
     <style name="Theme.Yominyan.Popup">
