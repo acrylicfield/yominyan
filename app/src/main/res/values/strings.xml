@@ -15,9 +15,10 @@
     <string name="direction_auto">Auto</string>
     <string name="direction_from_russian">ru →</string>
     <string name="direction_to_russian">→ ru</string>
-    <string name="direction_from_japanese">ja →</string>
-    <string name="direction_from_chinese">zh →</string>
-    <string name="direction_from_korean">ko →</string>
+    <!-- these also search the definitions of the language's dictionaries, so they have no arrow -->
+    <string name="direction_from_japanese">Japanese</string>
+    <string name="direction_from_chinese">Chinese</string>
+    <string name="direction_from_korean">Korean</string>
     <string name="direction_description">Direction: %1$s</string>
 
     <string name="history_empty">Words you look up curl up here</string>

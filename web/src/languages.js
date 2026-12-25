@@ -1,5 +1,6 @@
 import {englishTransforms} from 'yomitan/js/language/en/english-transforms.js';
 import {MISREADINGS} from './misreadings.js';
+import {getPinyinSpellings, guessPinyinReadings} from './pinyin.js';
 
 const LATIN = /\p{Script=Latin}/u;
 const HAN = /\p{Script=Han}/u;
@@ -21,6 +22,8 @@ const LETTER = /[\p{Letter}\p{Letter_Number}]/gu;
  *   "neko" and "nǐ hǎo"
  * @property {(text: string) => string[]} [getSpellings] the ways dictionaries may write a reading in Latin
  *   letters; without it, only the text as it is
+ * @property {(text: string, isChosen: boolean) => string[]} [guessReadings] readings that a text in Latin
+ *   letters may stand for, of which only some exist; `isChosen` when the user picked the language
  * @property {boolean} [hasCharacterEntries] whether dictionaries describe its single characters
  * @property {boolean} [hasKanaReadings] whether words can also be written the way they are read, as
  *   "切手" and "きって"
@@ -71,11 +74,14 @@ export const LANGUAGES = [
         scanning: 'letter',
         isRomanized: true,
         getSpellings: getPinyinSpellings,
+        guessReadings: guessPinyinReadings,
         hasCharacterEntries: true,
     },
     {code: 'yue', yomitanId: 'yue', voice: 'yue-HK', direction: 'fromChinese', script: HAN, scanning: 'letter', hasCharacterEntries: true},
     {code: 'ko', yomitanId: 'ko', voice: 'ko', direction: 'fromKorean', script: /\p{Script=Hangul}/u, scanning: 'letter'},
 ];
+
+const EAST_ASIAN_LETTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
 /** Directions whose lookups also search inside definitions. */
 export const REVERSE_DIRECTIONS = new Set(['toRussian']);
@@ -99,19 +105,20 @@ export function detectLanguages(text) {
     return LANGUAGES.filter(({script}, i) => (highest === 0 ? script === LATIN : counts[i] === highest));
 }
 
+/** Whether the text is in Latin letters, so it can be a translation or a romanized word. */
+export function isLatin(text) {
+    return detectLanguages(text).some(({script}) => script === LATIN);
+}
+
 /**
- * The ways a dictionary may write a text in pinyin. CC-CEDICT joins the syllables of a word, puts an
- * apostrophe before one that starts with a vowel, and capitalizes names: "nǐhǎo", "Xī'ān".
+ * The text from its first East Asian letter on, when it starts with something else, as "2023年" and
+ * "HSK 考试" do; otherwise empty.
  *
  * @param {string} text
- * @returns {string[]} the text itself first
  */
-function getPinyinSpellings(text) {
-    const withApostrophes = text.replaceAll('’', '\'').replace(/ (?=[aāáǎàoōóǒòeēéěè])/gi, '\'');
-    const joined = withApostrophes.replaceAll(' ', '');
-    const lowerCase = joined.toLowerCase();
-    const capitalized = lowerCase.charAt(0).toUpperCase() + lowerCase.slice(1);
-    return [...new Set([text, joined, lowerCase, capitalized])];
+export function getEastAsianRest(text) {
+    const start = text.search(EAST_ASIAN_LETTER);
+    return start > 0 ? text.slice(start) : '';
 }
 
 /** @param {string} text */

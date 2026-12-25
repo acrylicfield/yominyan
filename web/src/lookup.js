@@ -2,7 +2,7 @@ import {LanguageTransformer} from 'yomitan/js/language/language-transformer.js';
 import {Translator} from 'yomitan/js/language/translator.js';
 import {createTermEntry, DictionaryDatabase, FixedTerms} from './dictionary-database.js';
 import {fold} from './highlight.js';
-import {detectLanguages, isSingleCharacter, LANGUAGES, REVERSE_DIRECTIONS} from './languages.js';
+import {detectLanguages, getEastAsianRest, isLatin, isSingleCharacter, LANGUAGES, REVERSE_DIRECTIONS} from './languages.js';
 import {guessWords} from './misreadings.js';
 
 /** Longer selections are cut; Yomitan scans from the start of the text anyway. */
@@ -13,6 +13,9 @@ const MAX_TEXT_LENGTH = 100;
  * texts take long; its own default is 16.
  */
 const MAX_LETTER_SCAN_LENGTH = 24;
+
+/** The languages in whose definitions a text is searched. */
+const TRANSLATION_LANGUAGES = LANGUAGES.filter(({direction}) => REVERSE_DIRECTIONS.has(direction));
 
 /** Most definition matches one lookup shows. */
 const MAX_DEFINITION_MATCHES = 50;
@@ -82,28 +85,47 @@ export class Lookup {
      */
     async find(text, direction = 'auto') {
         const query = normalizeText(text);
+        const results = await this._findAll(query, direction);
+
+        const rest = results.headwords.length === 0 ? getEastAsianRest(query) : '';
+        return rest.length > 0 ? await this._findAll(rest, direction) : results;
+    }
+
+    /** @returns {Promise<LookupResults>} */
+    async _findAll(query, direction) {
         const languages = direction === 'auto' ? detectLanguages(query) : LANGUAGES.filter((language) => language.direction === direction);
-        const searchesDefinitions = languages.some((language) => REVERSE_DIRECTIONS.has(language.direction));
+        const definitionDictionaries = this._getDefinitionDictionaries(query, languages);
 
         const codes = new Set(languages.map(({code}) => code));
-        const definitionDictionaries = searchesDefinitions ? this._dictionaries.filter(({targetLanguage}) => codes.has(targetLanguage)) : [];
         const hasDictionaries = definitionDictionaries.length > 0 || this._dictionaries.some(({sourceLanguage}) => codes.has(sourceLanguage));
 
-        const romanized = await this._findRomanized(query, direction === 'auto' ? LANGUAGES : languages);
+        const isChosen = direction !== 'auto';
+        const romanized = await this._findRomanized(query, isChosen ? languages : LANGUAGES, isChosen);
         const romanizedKeys = new Set(romanized.map(({entry}) => getHeadwordKey(entry)));
         const otherHeadwords = (await this._findHeadwords(query, languages)).filter(({entry}) => !romanizedKeys.has(getHeadwordKey(entry)));
         const headwords = [...romanized, ...otherHeadwords];
-        const results = {headwords, ...await this._findInDefinitions(query, languages, definitionDictionaries, headwords)};
+        const results = {headwords, ...await this._findInDefinitions(query, TRANSLATION_LANGUAGES, definitionDictionaries, headwords)};
 
         // a text that spells out a word, such as "nǐ hǎo", was not misread
-        const guessesWords = this._findsSimilarWords && romanized.length === 0;
+        const guessesWords = this._findsSimilarWords && romanized.length === 0 && !this._isReading(query);
         const similarWords = guessesWords ? await this._addSimilarWords(query, languages, definitionDictionaries, results) : [];
         const isMerged = similarWords.length > 0 || new Set(headwords.map(({language}) => language)).size > 1;
         if (isMerged) { sortHeadwords(headwords); }
 
         const showsCharacters = headwords.length === 0 || isSingleCharacter(query);
         const characters = showsCharacters ? await this._findCharacters(query, languages) : [];
-        return {...results, characters, similarWords, hasDictionaries};
+        // a romanized word is found in dictionaries of languages that the script of the text does not name
+        return {...results, characters, similarWords, hasDictionaries: hasDictionaries || headwords.length > 0};
+    }
+
+    /** The dictionaries whose definitions may contain the text, because it is in the language of their definitions. */
+    _getDefinitionDictionaries(query, languages) {
+        const translated = this._dictionaries.filter(({targetLanguage}) => TRANSLATION_LANGUAGES.some(({code}) => code === targetLanguage));
+        if (languages.some(({direction}) => REVERSE_DIRECTIONS.has(direction))) { return translated; }
+
+        // an English word finds Chinese ones also after the user picked Chinese
+        const codes = new Set(languages.map(({code}) => code));
+        return isLatin(query) ? translated.filter(({sourceLanguage}) => codes.has(sourceLanguage)) : [];
     }
 
     /**
@@ -185,15 +207,16 @@ export class Lookup {
         return typeof word === 'undefined' ? null : {word, cost: guesses.get(word)};
     }
 
-    /** Looks the text up in each language's own dictionaries. */
-    async _findHeadwords(query, languages) {
+    /** Looks the text up in each language's own dictionaries; without `deinflect`, only as it is written. */
+    async _findHeadwords(query, languages, deinflect = true) {
         const results = [];
         for (const language of languages) {
             const dictionaries = this._getDictionariesFrom(language);
             if (dictionaries.length === 0 || query.length === 0) { continue; }
 
             const text = language.scanning === 'letter' ? query.slice(0, MAX_LETTER_SCAN_LENGTH) : query;
-            const {dictionaryEntries} = await this._translator.findTerms('group', text, createFindTermsOptions(language, dictionaries));
+            const options = {...createFindTermsOptions(language, dictionaries), deinflect};
+            const {dictionaryEntries} = await this._translator.findTerms('group', text, options);
             results.push(...dictionaryEntries.map((entry) => ({entry, language: language.code})));
         }
         return results;
@@ -202,19 +225,41 @@ export class Lookup {
     /**
      * Finds words that the whole text spells in Latin letters, such as "neko" and "nǐ hǎo". Shorter
      * matches are left out, because the start of nearly every English word is a Japanese syllable.
+     *
+     * @param {boolean} isChosen whether the user picked the languages
      */
-    async _findRomanized(query, languages) {
-        const isLatin = detectLanguages(query).some(({direction}) => REVERSE_DIRECTIONS.has(direction));
-        if (!isLatin) { return []; }
+    async _findRomanized(query, languages, isChosen) {
+        if (!isLatin(query)) { return []; }
 
+        const word = query.replace(/[^\p{Letter}\p{Number}]+$/u, '');
         const results = [];
         for (const language of languages.filter(({isRomanized}) => isRomanized)) {
-            for (const spelling of language.getSpellings?.(query) ?? [query]) {
-                const headwords = await this._findHeadwords(spelling, [language]);
+            const {getSpellings} = language;
+            const spellings = getSpellings?.(word) ?? [word];
+            for (const spelling of new Set([...spellings, ...this._findGuessedReadings(word, language, isChosen)])) {
+                // spellings are complete already, so changing or shortening them finds nothing more
+                const headwords = await this._findHeadwords(spelling, [language], typeof getSpellings === 'undefined');
                 results.push(...headwords.filter(({entry}) => entry.maxOriginalTextLength === spelling.length));
             }
         }
         return results;
+    }
+
+    /** Returns the readings that the text may stand for and that the language's dictionaries have. */
+    _findGuessedReadings(query, language, isChosen) {
+        const dictionaries = this._getDictionariesFrom(language).map(({title}) => title);
+        const terms = dictionaries.length > 0 ? language.guessReadings?.(query, isChosen) ?? [] : [];
+        if (terms.length === 0) { return []; }
+
+        const known = new Set(this._bridge.query('findKnownHeadwords', {terms, dictionaries, inReadings: true}).map(({term}) => term));
+        return terms.filter((term) => known.has(term));
+    }
+
+    /** Whether the text is the reading of a word in a language that has dictionaries, also when they lack the word. */
+    _isReading(query) {
+        return LANGUAGES.some((language) => (
+            language.guessReadings?.(query, false).length > 0 && this._getDictionariesFrom(language).length > 0
+        ));
     }
 
     /** Finds the entries of kanji and hanzi dictionaries for each character of the text. */

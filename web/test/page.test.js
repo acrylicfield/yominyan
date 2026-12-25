@@ -284,6 +284,88 @@ describe('lookup from Japanese, Chinese and Korean', () => {
         });
     }
 
+    const HELLO = {...CHINESE_ENGLISH, terms: [
+        term('你好', ['hello'], {reading: 'nǐhǎo'}),
+        term('你', ['you'], {reading: 'nǐ'}),
+        term('一点儿', ['a bit'], {reading: 'yīdiǎnr'}),
+        term('西安', ['Xi\'an'], {reading: 'Xī\'ān'}),
+        term('先', ['first'], {reading: 'xiān'}),
+        term('绿茶', ['green tea'], {reading: 'lǜchá'}),
+    ]};
+    for (const [text, expressions] of [
+        ['nihao', ['你好']],
+        ['ni hao', ['你好']],
+        ['NiHao', ['你好']],
+        ['ni3hao3', ['你好']],
+        ['ni3 hao3', ['你好']],
+        ['ni3', ['你']],
+        ['ni4', []],
+        ['yidianr', ['一点儿']],
+        ['yi1 dian3 r5', ['一点儿']],
+        ['xian', ['西安']],
+        ['lvcha', ['绿茶']],
+        ['lücha', ['绿茶']],
+        ['lu:4cha2', ['绿茶']],
+    ]) {
+        it(`finds ${expressions.join(', ') || 'nothing'} when the pinyin ${text} has no tone marks`, async () => {
+            const page = openPage([HELLO]);
+
+            await page.lookup(text);
+
+            assert.deepEqual(page.headwords('dictionary-entries'), expressions);
+        });
+    }
+
+    it('finds a single syllable without a tone only when Chinese is chosen', async () => {
+        const page = openPage([HELLO]);
+
+        await page.lookup('ni');
+        const automatic = page.headwords('dictionary-entries');
+        await page.lookup('ni', 'fromChinese');
+
+        assert.deepEqual(automatic, []);
+        assert.deepEqual(page.headwords('dictionary-entries'), ['你']);
+    });
+
+    it('finds pinyin before punctuation, and guesses no misread word for pinyin the dictionary lacks', async () => {
+        const page = openPage([{...HELLO, terms: [...HELLO.terms, term('鸟', ['pinyou bird'])]}]);
+
+        await page.lookup('Nǐ hǎo!');
+        const withPunctuation = page.headwords('dictionary-entries');
+        await page.lookup('pengyou');
+
+        assert.deepEqual(withPunctuation, ['你好']);
+        assert.equal(page.document.getElementById('no-results').hidden, false);
+    });
+
+    for (const [text, expression] of [['2023年的时候', '年'], ['HSK 考试', '考试'], ['3D打印', '3D打印']]) {
+        it(`finds ${expression} in ${text}, which starts with something else than Chinese`, async () => {
+            const terms = [term('年', ['year'], {reading: 'nián'}), term('考试', ['exam'], {reading: 'kǎoshì'}), term('3D打印', ['to 3D print'])];
+            const page = openPage([{...CHINESE_ENGLISH, terms}]);
+
+            await page.lookup(text);
+
+            assert.deepEqual(page.headwords('dictionary-entries'), [expression]);
+        });
+    }
+
+    it('finds Chinese words by an English one also when Chinese is chosen, without those of other languages', async () => {
+        const page = openPage([CHINESE_ENGLISH, {...KOREAN_ENGLISH, terms: [term('대학', ['college'])]}]);
+
+        await page.lookup('college', 'fromChinese');
+
+        assert.deepEqual(page.headwords('definition-matches'), ['大学']);
+    });
+
+    it('does not ask for dictionaries when it finds a romanized word in a monolingual one', async () => {
+        const page = openPage([{...CHINESE_ENGLISH, targetLanguage: 'zh', terms: [term('你好', ['问候'], {reading: 'nǐhǎo'})]}]);
+
+        await page.lookup('nǐ hǎo');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['你好']);
+        assert.equal(page.document.getElementById('no-dictionaries').hidden, true);
+    });
+
     it('shows the whole word before its first syllable for pinyin, when Chinese is chosen', async () => {
         const page = openPage([{...CHINESE_ENGLISH, terms: [term('你', ['you'], {reading: 'nǐ'}), term('你好', ['hello'], {reading: 'nǐhǎo'})]}]);
 
