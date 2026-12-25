@@ -36,7 +36,7 @@ const CHIPS = `<ul class="inflection-rule-chains">${['a', 'b', 'c', 'd', 'e', 'f
 test('shrinks a headword that would run into the audio button', () => {
     const entry = createEntry('<div class="actions"></div><span class="headword-term">w</span>', {headwordWidth: 300});
     entry.querySelector('.actions').getBoundingClientRect = () => ({width: 50});
-    fitHeadwords(entry);
+    fitHeadwords([entry]);
 
     assert.equal(entry.querySelector('.headword-term').style.fontSize, '25px');
 });
@@ -58,10 +58,10 @@ test('leaves chips that fit on two lines', () => {
 
 test('shrinks only a headword wider than the entry', () => {
     const wide = createEntry('<span class="headword-term">w</span>', {headwordWidth: 450});
-    fitHeadwords(wide);
+    fitHeadwords([wide]);
     assert.equal(wide.querySelector('.headword-term').style.fontSize, '20px');
 
     const narrow = createEntry('<span class="headword-term">n</span>', {headwordWidth: 200});
-    fitHeadwords(narrow);
+    fitHeadwords([narrow]);
     assert.equal(narrow.querySelector('.headword-term').style.fontSize, '');
 });

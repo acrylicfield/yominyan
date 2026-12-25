@@ -93,8 +93,8 @@ export class DictionaryDatabase {
     }
 
     _query(method, request) {
-        const {items = request.terms} = request;
-        return items.length === 0 ? [] : this._bridge.query(method, request);
+        const {items = request.terms, dictionaries} = request;
+        return items.length === 0 || dictionaries?.length === 0 ? [] : this._bridge.query(method, request);
     }
 }
 

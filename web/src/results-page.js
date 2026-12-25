@@ -9,6 +9,9 @@ import {highlight} from './highlight.js';
 /** Before Chromium 120, CSS nesting skips rules whose selector starts with an element name. */
 const NESTING_CHROMIUM_VERSION = 120;
 
+/** How many entries are laid out at a time; the first ones fill the screen. */
+const ENTRIES_AT_ONCE = 4;
+
 /** Shows lookup results as Yomitan's popup does. */
 export class ResultsPage {
     /** @param {import('./bridge.js').Bridge} bridge */
@@ -26,9 +29,16 @@ export class ResultsPage {
             event.preventDefault();
             bridge.openDictionaries();
         });
+        // laying out measures an entry, so entries wait until they are at most one screen away
+        this._nearScreen = new IntersectionObserver((records) => {
+            const entries = records.filter(({isIntersecting}) => isIntersecting).map(({target}) => target);
+            for (const entry of entries) { this._nearScreen.unobserve(entry); }
+            this._layOut(entries);
+        }, {rootMargin: '100% 0px'});
         // results looked up before the page is on the screen are laid out once it has a size
         window.addEventListener('resize', () => {
-            for (const entry of document.querySelectorAll('.entry')) { this._layOut(entry); }
+            this._nearScreen.disconnect();
+            for (const entry of document.querySelectorAll('.entry')) { this._nearScreen.observe(entry); }
         });
     }
 
@@ -77,18 +87,37 @@ export class ResultsPage {
             ...[...headwords, ...characters].map((result) => ({...result, container: getElement('dictionary-entries'), forms: null})),
             ...definitionMatches.map((result) => ({...result, container: getElement('definition-matches'), forms: searchedForms})),
         ];
-        for (const [i, {entry, language, container, forms}] of entries.entries()) {
-            const node = this._createEntry(entry, language);
-            if (forms !== null) { highlightDefinitions(node, forms); }
-            container.append(node);
-            this._layOut(node);
+        for (let i = 0; i < entries.length; i += ENTRIES_AT_ONCE) {
+            const nodes = entries.slice(i, i + ENTRIES_AT_ONCE).map(({entry, language, container, forms}) => {
+                const node = this._createEntry(entry, language);
+                if (forms !== null) { highlightDefinitions(node, forms); }
+                container.append(node);
+                return node;
+            });
 
-            // the first entries fill the screen; the rest may take a moment without blocking it
-            if (i === 0) { this._reportHeight(); }
-            if (i % 4 === 3) { await nextTask(); }
+            if (i === 0) {
+                this._layOut(nodes);
+                this._bridge.onResults();
+            } else {
+                for (const node of nodes) { this._nearScreen.observe(node); }
+            }
+            // the rest may take a moment without blocking the first ones
+            await nextTask();
             if (this._token !== token) { return; }
         }
-        this._reportHeight();
+        this._bridge.onResults();
+    }
+
+    /** Creates and lays out the first entries as `show` does, where nobody sees them. */
+    rehearse({headwords, definitionMatches}) {
+        const box = document.createElement('div');
+        box.style.cssText = 'position: absolute; visibility: hidden;';
+        document.body.append(box);
+
+        const nodes = [...headwords, ...definitionMatches].slice(0, ENTRIES_AT_ONCE).map(({entry, language}) => this._createEntry(entry, language));
+        box.append(...nodes);
+        this._layOut(nodes);
+        box.remove();
     }
 
     /** Says that the results are for other words than the text, each a link to look it up itself. */
@@ -108,6 +137,7 @@ export class ResultsPage {
 
     _clear() {
         this._notification.close();
+        this._nearScreen.disconnect();
         for (const id of ['dictionary-entries', 'definition-matches']) { getElement(id).replaceChildren(); }
         window.scrollTo(0, 0);
     }
@@ -142,18 +172,15 @@ export class ResultsPage {
         if (!isPlayed) { this._notify('Found no recording, and this phone has no voice for the language'); }
     }
 
-    _layOut(entry) {
-        fitHeadwords(entry);
-        if (this._inflectionRows) { arrangeInflectionRows(entry); }
+    _layOut(entries) {
+        fitHeadwords(entries);
+        if (!this._inflectionRows) { return; }
+        for (const entry of entries) { arrangeInflectionRows(entry); }
     }
 
     _notify(content) {
         this._notification.setContent(content);
         this._notification.open();
-    }
-
-    _reportHeight() {
-        this._bridge.onResultsHeight(Math.ceil(document.documentElement.getBoundingClientRect().height));
     }
 }
 

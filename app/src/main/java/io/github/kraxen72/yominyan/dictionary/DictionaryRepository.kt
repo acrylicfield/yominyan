@@ -2,6 +2,7 @@ package io.github.kraxen72.yominyan.dictionary
 
 import androidx.sqlite.SQLiteConnection
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +37,8 @@ class DictionaryRepository(
     val dictionaries: StateFlow<List<Dictionary>?> = current.asStateFlow()
 
     init {
-        scope.launch {
+        // not on the main thread, which is busy with the first screen when the app starts
+        scope.launch(Dispatchers.IO) {
             deleteLeftovers()
             reload()
         }

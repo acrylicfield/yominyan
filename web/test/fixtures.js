@@ -135,7 +135,7 @@ export class FakeNativeBridge {
         this.calls = [];
         this.openedQueries = [];
         this.openedDictionaries = 0;
-        this.heights = [];
+        this.resultReports = 0;
         this.errors = [];
 
         /** answers the page's requests; a test can replace it. Returns null without a connection. */
@@ -190,7 +190,7 @@ export class FakeNativeBridge {
 
     openDictionaries() { ++this.openedDictionaries; }
 
-    onResultsHeight(height) { this.heights.push(height); }
+    onResults() { ++this.resultReports; }
 
     log(message) { this.errors.push(message); }
 

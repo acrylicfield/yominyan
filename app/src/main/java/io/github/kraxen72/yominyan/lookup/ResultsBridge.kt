@@ -14,7 +14,8 @@ class ResultsBridge(private val queries: DictionaryQueries, private val page: Pa
     interface Page {
         fun settingsJson(): String
         fun customCss(): String
-        fun onResultsHeight(height: Int)
+        /** Results are on the page: the first ones, and then all of them. */
+        fun onResults()
         fun onOpenQuery(query: String)
         fun onOpenDictionaries()
 
@@ -74,7 +75,7 @@ class ResultsBridge(private val queries: DictionaryQueries, private val page: Pa
     fun openDictionaries() = page.onOpenDictionaries()
 
     @JavascriptInterface
-    fun onResultsHeight(height: Int) = page.onResultsHeight(height)
+    fun onResults() = page.onResults()
 
     @JavascriptInterface
     fun fetch(id: Int, request: String) = page.onFetch(id, request)

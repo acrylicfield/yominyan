@@ -9,10 +9,12 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.kraxen72.yominyan.Config
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.plus
 import kotlinx.serialization.Serializable
 
 enum class ThemeMode { System, Light, Dark }
@@ -44,7 +46,9 @@ data class Settings(
 class SettingsStore(private val dataStore: DataStore<Preferences>, scope: CoroutineScope) {
 
     /** The current settings; null until they are read at the start of the app. */
-    val settings: StateFlow<Settings?> = dataStore.data.map(::read).stateIn(scope, SharingStarted.Eagerly, null)
+    val settings: StateFlow<Settings?> =
+        // not on the main thread, which is busy with the first screen when the app starts
+        dataStore.data.map(::read).stateIn(scope + Dispatchers.Default, SharingStarted.Eagerly, null)
 
     suspend fun update(change: (Settings) -> Settings) {
         dataStore.edit { preferences -> write(preferences, change(read(preferences))) }

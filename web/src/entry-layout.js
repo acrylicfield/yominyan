@@ -1,22 +1,37 @@
 // Adjusts an entry's layout after it is on the page; both functions measure, so they need it laid out.
 
-/** Shrinks each headword that is wider than the entry until it fits on one line. */
-export function fitHeadwords(entry) {
-    const contentWidth = getContentWidth(entry);
-    // a page that is not on the screen has no width to fit into
-    if (contentWidth <= 0) { return; }
-    // the audio button is to the right of the headword
-    const available = contentWidth - (entry.querySelector('.actions')?.getBoundingClientRect().width ?? 0);
-    for (const term of entry.querySelectorAll('.headword-term')) {
-        // measured at the stylesheet's size, also when fitted to another width before
-        term.style.fontSize = '';
+/**
+ * Shrinks each headword that is wider than its entry until it fits on one line. Measures everything
+ * before it changes a size, because the browser lays the page out again for a measurement after a change.
+ *
+ * @param {Element[]} entries
+ */
+export function fitHeadwords(entries) {
+    const terms = entries.flatMap((entry) => [...entry.querySelectorAll('.headword-term')].map((term) => ({entry, term})));
+    // measured at the stylesheet's size, also when fitted to another width before
+    for (const {term} of terms) { term.style.fontSize = ''; }
+
+    const widths = new Map(entries.map((entry) => [entry, getHeadwordWidth(entry)]));
+    const tooWide = [];
+    for (const {entry, term} of terms) {
+        const available = widths.get(entry);
         const width = term.getBoundingClientRect().width;
         if (width <= available) { continue; }
-
-        const fontSize = Number.parseFloat(getComputedStyle(term).fontSize);
-        // rounded down, so the shrunk headword cannot overflow by a fraction of a pixel
-        term.style.fontSize = `${Math.floor(fontSize * available / width * 100) / 100}px`;
+        tooWide.push({term, fontSize: Number.parseFloat(getComputedStyle(term).fontSize) * available / width});
     }
+
+    for (const {term, fontSize} of tooWide) {
+        // rounded down, so the shrunk headword cannot overflow by a fraction of a pixel
+        term.style.fontSize = `${Math.floor(fontSize * 100) / 100}px`;
+    }
+}
+
+/** The width that an entry has for a headword, which the audio button is to the right of. */
+function getHeadwordWidth(entry) {
+    const contentWidth = getContentWidth(entry);
+    // a page that is not on the screen has no width to fit into
+    if (contentWidth <= 0) { return Infinity; }
+    return contentWidth - (entry.querySelector('.actions')?.getBoundingClientRect().width ?? 0);
 }
 
 /**

@@ -85,7 +85,7 @@ Some dictionaries contain audio references. Ignore them without crashing; word a
 - Other bridge calls:
   - `getSettings()`, `getEnabledDictionaries()`, `getCustomCss()`
   - `reverseSearch(query, langs)` (§4.3)
-  - `openInApp(query)`, `onResultsHeight(px)`, `log(msg)`
+  - `openInApp(query)`, `onResults()`, `log(msg)`
 
 ### 2.3 Performance targets (Galaxy A55)
 - **Tap "Yominyan" in the selection menu → results visible:** ≤ 500 ms warm, ≤ 1.2 s cold.
@@ -209,7 +209,7 @@ Bottom navigation (or navigation bar) with three destinations:
 1. **Search**
    - Search bar at the top (M3 `SearchBar` or a simple pinned field). Results WebView below.
    - With an empty query, show **history** as a segmented list: query + relative time, tap to search, swipe to delete, "Clear history" in an overflow menu.
-   - Debounce live search by ~250 ms; IME Search runs immediately.
+   - Debounce live search by ~80 ms; IME Search runs immediately. A newer lookup replaces those that still wait.
 2. **Dictionaries** (segmented list)
    - Each item shows the title, revision, `source → target` languages, term count and an enabled switch.
    - Drag handle to reorder; order = priority.

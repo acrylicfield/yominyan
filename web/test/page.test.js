@@ -30,6 +30,15 @@ function openPage(dictionaries = ALL_DICTIONARIES, configure = () => {}) {
     virtualConsole.on('jsdomError', (error) => { errors.push(error); });
     const {window} = new JSDOM(html, {runScripts: 'outside-only', url: 'https://yominyan.test/', virtualConsole});
     window.scrollTo = () => {};
+    window.MessageChannel = MessageChannel;
+    // jsdom has no layout, so no entry ever comes near the screen
+    window.IntersectionObserver = class {
+        observe() {}
+
+        unobserve() {}
+
+        disconnect() {}
+    };
     window.CSS = {escape: (text) => text};
     // jsdom has no network and plays nothing
     window.Response = Response;
@@ -692,6 +701,37 @@ describe('page', () => {
         await Promise.all([page.lookup('книга'), page.lookup('молоко'), page.lookup('ёлка')]);
 
         assert.deepEqual(page.headwords('dictionary-entries'), ['ёлка']);
+    });
+
+    it('looks nothing up for texts that a newer one replaced before their turn', async () => {
+        const page = openPage();
+        await page.lookup('ёлка');
+        const callsForOne = page.native.calls.length;
+        await page.lookup('ёлка');
+        const callsWhenWarm = page.native.calls.length - callsForOne;
+
+        await Promise.all([page.lookup('м'), page.lookup('мо'), page.lookup('мол'), page.lookup('ёлка')]);
+
+        assert.equal(page.native.calls.length, callsForOne + 2 * callsWhenWarm);
+        assert.deepEqual(page.headwords('dictionary-entries'), ['ёлка']);
+    });
+
+    it('warms up without showing or reporting anything, and not once a lookup has run', async () => {
+        const page = openPage();
+
+        await page.window.yominyan.warmUp();
+        const callsOfWarmUp = page.native.calls.length;
+        const reports = page.native.resultReports;
+        const entryCount = page.document.querySelectorAll('.entry').length;
+        await page.lookup('ёлка');
+        const callsBefore = page.native.calls.length;
+        await page.window.yominyan.warmUp();
+
+        assert.ok(callsOfWarmUp > 0);
+        assert.deepEqual([reports, entryCount], [0, 0]);
+        assert.equal(page.native.calls.length, callsBefore);
+        assert.deepEqual(page.headwords('dictionary-entries'), ['ёлка']);
+        assert.deepEqual(page.native.errors, []);
     });
 
     it('applies custom CSS after the styles of dictionaries, which stay limited to their own entries', async () => {

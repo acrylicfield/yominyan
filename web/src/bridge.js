@@ -11,6 +11,8 @@ export class Bridge {
         /** what waits for the answers to `_request`, by the number of the request */
         this._pending = new Map();
         this._requestCount = 0;
+        /** the answer to `getDictionaryInfo`, which is long and which every lookup needs */
+        this._dictionaryInfo = null;
     }
 
     /**
@@ -35,7 +37,13 @@ export class Bridge {
      * @returns {import('dictionary-importer').Summary[]}
      */
     getDictionaryInfo() {
-        return JSON.parse(this._native.getDictionaryInfo());
+        this._dictionaryInfo ??= JSON.parse(this._native.getDictionaryInfo());
+        return this._dictionaryInfo;
+    }
+
+    /** Asks the app for the dictionaries again from now on, because they changed. */
+    refresh() {
+        this._dictionaryInfo = null;
     }
 
     /**
@@ -66,13 +74,9 @@ export class Bridge {
         this._native.openDictionaries();
     }
 
-    /**
-     * Reports that results are on the page, with the page's height in CSS pixels.
-     *
-     * @param {number} height
-     */
-    onResultsHeight(height) {
-        this._native.onResultsHeight(height);
+    /** Reports that results are on the page. */
+    onResults() {
+        this._native.onResults();
     }
 
     /** @param {string} message */

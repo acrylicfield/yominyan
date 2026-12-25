@@ -39,7 +39,7 @@ object Config {
     // Lookups
 
     /** How long live search waits after the last typed letter. */
-    const val SEARCH_DEBOUNCE_MS = 250L
+    const val SEARCH_DEBOUNCE_MS = 80L
 
     /** How long live search then keeps a text before it counts as looked up. */
     const val HISTORY_DELAY_MS = 2_000L

@@ -172,7 +172,7 @@ class ResultsPage(
         pageLoaded = true
         // the page read the default appearance if its place was set while it loaded
         run("refreshAppearance()")
-        runLookup()
+        if (request == null) run("warmUp()") else runLookup()
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -242,7 +242,7 @@ class ResultsPage(
         // waits when the page loads before the settings do
         private fun loadedSettings(): Settings = runBlocking { settings.settings.filterNotNull().first() }
 
-        override fun onResultsHeight(height: Int) {
+        override fun onResults() {
             mainScope.launch {
                 hasResults = true
                 // results of lookupAhead stay hidden until a screen has set how they look

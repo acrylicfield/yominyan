@@ -35,7 +35,8 @@ const LETTER = /[\p{Letter}\p{Letter_Number}]/gu;
  */
 
 /**
- * To add a language, add a row, and a direction in Direction.kt if it needs a new one.
+ * To add a language, add a row, its `yomitanId` to web/build.js, and a direction in Direction.kt if it
+ * needs a new one.
  *
  * @type {Language[]}
  */
