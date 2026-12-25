@@ -16,9 +16,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.kraxen72.yominyan.R
 
-/** A cat with a line of text, where a list has nothing to show. */
+/** A cat with a line of text, where a list has nothing to show; [action] is a button below it. */
 @Composable
-fun EmptyState(title: String, modifier: Modifier = Modifier, hint: String? = null) {
+fun EmptyState(title: String, modifier: Modifier = Modifier, hint: String? = null, action: @Composable () -> Unit = {}) {
     Column(
         modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -39,5 +39,6 @@ fun EmptyState(title: String, modifier: Modifier = Modifier, hint: String? = nul
                 textAlign = TextAlign.Center,
             )
         }
+        action()
     }
 }

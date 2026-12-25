@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -31,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.kraxen72.yominyan.Config
 import io.github.kraxen72.yominyan.R
 import io.github.kraxen72.yominyan.ui.EmptyState
 import io.github.kraxen72.yominyan.ui.Segment
@@ -80,7 +83,10 @@ fun DictionariesScreen(dictionaries: List<Dictionary>?, imports: List<ImportStat
         if (dictionaries == null) return@Scaffold
 
         if (dictionaries.isEmpty() && imports.isEmpty()) {
-            EmptyState(stringResource(R.string.dictionaries_empty), Modifier.padding(padding), stringResource(R.string.dictionaries_empty_hint))
+            val browser = LocalUriHandler.current
+            EmptyState(stringResource(R.string.dictionaries_empty), Modifier.padding(padding), stringResource(R.string.dictionaries_empty_hint)) {
+                FilledTonalButton(onClick = { browser.openUri(Config.DICTIONARIES_URL) }) { Text(stringResource(R.string.dictionaries_find)) }
+            }
         } else {
             DictionaryList(dictionaries, imports, actions, Modifier.padding(padding))
         }
@@ -189,11 +195,11 @@ private fun dictionarySummary(dictionary: Dictionary): String {
 /** Counts the entries, or the frequencies in a dictionary that has nothing else. */
 @Composable
 internal fun dictionarySize(dictionary: Dictionary): String {
-    val kanji = stringResource(R.string.dictionary_kanji, NumberFormat.getIntegerInstance().format(dictionary.kanjiCount))
+    val characters = pluralCount(R.plurals.dictionary_characters, dictionary.kanjiCount)
     val frequencies = dictionary.frequencyCount + dictionary.kanjiFrequencyCount
     return when {
-        dictionary.termCount > 0 && dictionary.kanjiCount > 0 -> "${pluralCount(R.plurals.dictionary_terms, dictionary.termCount)} · $kanji"
-        dictionary.kanjiCount > 0 -> kanji
+        dictionary.termCount > 0 && dictionary.kanjiCount > 0 -> "${pluralCount(R.plurals.dictionary_terms, dictionary.termCount)} · $characters"
+        dictionary.kanjiCount > 0 -> characters
         dictionary.termCount == 0L && frequencies > 0 -> pluralCount(R.plurals.dictionary_frequencies, frequencies)
         else -> pluralCount(R.plurals.dictionary_terms, dictionary.termCount)
     }

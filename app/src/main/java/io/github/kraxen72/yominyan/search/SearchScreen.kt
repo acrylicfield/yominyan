@@ -64,6 +64,7 @@ data class SentQuery(val text: String, val id: Int)
  *
  * @param directions the directions the user can choose from
  * @param sentQuery replaces the text in the field when it changes
+ * @param emptyState what an empty field shows while there is no history
  * @param results shows the results of a lookup; its second argument runs a new one
  */
 @Composable
@@ -72,6 +73,7 @@ fun SearchScreen(
     sentQuery: SentQuery?,
     history: List<HistoryEntry>?,
     historyActions: HistoryActions,
+    emptyState: @Composable () -> Unit = { EmptyState(stringResource(R.string.history_empty)) },
     results: @Composable (request: LookupRequest, openQuery: (String) -> Unit) -> Unit,
 ) {
     var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
@@ -120,7 +122,7 @@ fun SearchScreen(
             when {
                 query.isNotEmpty() -> results(LookupRequest(query, direction), ::search)
                 history == null -> Unit
-                history.isEmpty() -> EmptyState(stringResource(R.string.history_empty))
+                history.isEmpty() -> emptyState()
                 else -> HistoryList(history, onOpen = ::search, onDelete = historyActions.delete)
             }
         }

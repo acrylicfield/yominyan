@@ -67,8 +67,8 @@ class DictionaryScreensTest {
         val frequencies = Dictionary(5, "JPDB", "", "ja", "ja", enabled = true, termCount = 0, frequencyCount = 500)
         show { DictionariesScreen(listOf(kanji, both, frequencies), emptyList(), actions) }
 
-        composeRule.onNodeWithText("ja → en · 13,108 kanji").assertIsDisplayed()
-        composeRule.onNodeWithText("ja → en · 2 terms · 1 kanji").assertIsDisplayed()
+        composeRule.onNodeWithText("ja → en · 13,108 characters").assertIsDisplayed()
+        composeRule.onNodeWithText("ja → en · 2 terms · 1 character").assertIsDisplayed()
         composeRule.onNodeWithText("ja → ja · 500 frequencies").assertIsDisplayed()
     }
 

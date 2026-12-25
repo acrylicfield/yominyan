@@ -8,6 +8,9 @@ object Config {
     const val REPOSITORY_URL = "https://github.com/$REPOSITORY"
     const val YOMITAN_URL = "https://github.com/yomidevs/yomitan"
 
+    /** Yomitan's list of dictionaries for each language. */
+    const val DICTIONARIES_URL = "https://yomitan.wiki/dictionaries/"
+
     // Import
 
     /** Terms read ahead of the database, and written to it, at a time. */

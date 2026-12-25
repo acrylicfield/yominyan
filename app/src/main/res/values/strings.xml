@@ -27,14 +27,17 @@
     <string name="history_delete">Delete from history</string>
 
     <string name="dictionaries_empty">No dictionaries to nap on yet</string>
-    <string name="dictionaries_empty_hint">Import Yomitan dictionaries (.zip) to look up words.</string>
+    <string name="dictionaries_empty_hint">Yominyan looks words up in Yomitan dictionaries, which are .zip files. Download some for your language, then import them here.</string>
+    <string name="dictionaries_find">Find dictionaries</string>
     <string name="dictionaries_import">Import</string>
     <plurals name="dictionary_terms">
         <item quantity="one">%1$s term</item>
         <item quantity="other">%1$s terms</item>
     </plurals>
-    <!-- "kanji" has no separate plural -->
-    <string name="dictionary_kanji">%1$s kanji</string>
+    <plurals name="dictionary_characters">
+        <item quantity="one">%1$s character</item>
+        <item quantity="other">%1$s characters</item>
+    </plurals>
     <plurals name="dictionary_frequencies">
         <item quantity="one">%1$s frequency</item>
         <item quantity="other">%1$s frequencies</item>
@@ -101,7 +104,7 @@
     <string name="settings_popup_card_hint">A card over the top half of the screen</string>
     <string name="settings_results">Results</string>
     <string name="settings_font_size">Font size</string>
-    <string name="settings_font_size_sample">кни́га: kniha, book</string>
+    <string name="settings_font_size_sample">кни́га, 书: book</string>
     <string name="settings_similar_words">Find misread words</string>
     <string name="settings_similar_words_hint">Shows similar words when nothing matches exactly, for example after a text recognition error</string>
     <string name="settings_inflection_rows">Compact inflections</string>

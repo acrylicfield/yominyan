@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -49,6 +50,7 @@ import io.github.kraxen72.yominyan.settings.CustomCssScreen
 import io.github.kraxen72.yominyan.settings.Settings
 import io.github.kraxen72.yominyan.settings.SettingsActions
 import io.github.kraxen72.yominyan.settings.SettingsScreen
+import io.github.kraxen72.yominyan.ui.EmptyState
 import kotlinx.coroutines.launch
 
 /** The app's three main screens. */
@@ -241,7 +243,16 @@ private fun SearchTab(
     val dictionaries by app.dictionaries.dictionaries.collectAsStateWithLifecycle()
     val directions = remember(dictionaries) { Direction.availableIn(dictionaries.orEmpty()) }
 
-    SearchScreen(directions, sentQuery, history, historyActions) { request, openQuery ->
+    val emptyState = @Composable {
+        if (dictionaries?.isEmpty() == true) {
+            EmptyState(stringResource(R.string.dictionaries_empty), hint = stringResource(R.string.dictionaries_empty_hint)) {
+                FilledTonalButton(onOpenDictionaries) { Text(stringResource(R.string.tab_dictionaries)) }
+            }
+        } else {
+            EmptyState(stringResource(R.string.history_empty))
+        }
+    }
+    SearchScreen(directions, sentQuery, history, historyActions, emptyState) { request, openQuery ->
         ResultsView(
             page = app.resultsPage,
             request = request,
