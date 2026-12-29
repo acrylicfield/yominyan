@@ -169,7 +169,7 @@ For the input text (trimmed, max ~100 chars):
   5. Dictionary priority.
 
   Cap at 50 results, after ranking.
-- The page passes the translations on without their stress marks (U+0301), and headwords are compared without them; й and ё stay distinct from и and е. Words in examples, idioms and notes do not count as translations. For `(по)нести́`, both `нести` and `понести` do.
+- The page passes the translations on without their stress marks (U+0301), and headwords are compared without them; й and ё stay distinct from и and е. Words in examples, idioms and notes do not count as translations. Usage labels in front of a translation are ignored, so `зоол. собака` counts as `собака`. Labels are abbreviations with a period, and `сленг`. For `(по)нести́`, both `нести` and `понести` count.
 - Render matched entries with the same `DisplayGenerator` as forward results, in a separate section titled **Found in definitions**, below any headword results. Highlight the matched token inside the rendered definitions (wrap it in `<mark>` after render, styled subtly).
 
 ### 4.4 Empty results

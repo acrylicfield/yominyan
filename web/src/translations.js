@@ -13,8 +13,18 @@ const SKIPPED_ROLES = new Set(['tags', 'backlink', 'Grammar-content', 'Etymology
 /** Commas, semicolons and slashes, except inside brackets. */
 const SEPARATOR = /[,;/](?![^([]*[)\]])/;
 
+/** A pair of brackets and the text in it. */
+const BRACKETS = /\([^()]*\)|\[[^[\]]*\]/g;
+
 /**
- * Lists the translations in entries, without examples, idioms, notes and stress marks.
+ * Usage labels in front of a translation: "зоол. собака", "исч. и неисч. время". They end in a period,
+ * except "сленг", the only common one that wty-en-ru writes out.
+ */
+const LABELS = /^(?:(?:[^\s.]+\.|сленг(?=\s))\s*(?:(?:и|или)\s+)?)+(?=\S)/u;
+
+/**
+ * Lists the translations in entries, without examples, idioms, notes and stress marks. One with usage
+ * labels in front is listed with and without them, because an abbreviation may belong to it.
  *
  * @param {import('./lookup.js').Result[]} results
  * @returns {string[]} each once, in the order in which the entries name them
@@ -23,7 +33,10 @@ export function getTranslations(results) {
     const lines = results.flatMap(({entry, language}) => (
         entry.definitions.flatMap(({entries}) => entries.flatMap((definition) => getLines(definition, language)))
     ));
-    const translations = lines.flatMap((line) => line.split(SEPARATOR)).flatMap(getSpellings);
+    const translations = lines
+        .flatMap((line) => line.split(SEPARATOR))
+        .flatMap(getSpellings)
+        .flatMap((spelling) => [spelling, spelling.replace(LABELS, '')]);
     return [...new Set(translations)].filter((translation) => translation.length > 0);
 }
 
@@ -67,10 +80,10 @@ function getLines(definition, sourceLanguage) {
  * "(по)нести́" is "нести" and "понести"; other brackets hold remarks.
  */
 function getSpellings(translation) {
-    const withoutBrackets = translation.replace(/\([^()]*\)|\[[^[\]]*\]/g, ' ');
+    const withoutBrackets = translation.replace(BRACKETS, ' ');
     const withOptionalParts = translation
         .replace(/(?<=[\p{Letter}\p{Mark}])\(([\p{Letter}\p{Mark}]+)\)|\(([\p{Letter}\p{Mark}]+)\)(?=\p{Letter})/gu, '$1$2')
-        .replace(/\([^()]*\)|\[[^[\]]*\]/g, ' ');
+        .replace(BRACKETS, ' ');
     return [withoutBrackets, withOptionalParts].map(normalize);
 }
 

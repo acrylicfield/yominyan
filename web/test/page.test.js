@@ -231,6 +231,16 @@ describe('lookup to Russian', () => {
             );
         });
 
+        it('come with and without the usage labels in front of them', async () => {
+            const english = {title: 'en-ru', revision: '1', sourceLanguage: 'en', targetLanguage: 'ru', terms: [
+                term('oak', [senses('бот. дуб', 'исч., сленг срок', 'исч. и неисч. (редко) вре́мя', 'мн. ч. дубы', 'сленговый', 'перен.')]),
+            ]};
+
+            assert.deepEqual(await getPassedTranslations([english, WIKTIONARY_RU_EN], 'oak'), [[
+                'бот. дуб', 'дуб', 'исч.', 'сленг срок', 'срок', 'исч. и неисч. время', 'время', 'мн. ч. дубы', 'дубы', 'сленговый', 'перен.',
+            ]]);
+        });
+
         it('follow the order of the page when words of two languages match', async () => {
             const english = {title: 'en-ru', revision: '1', sourceLanguage: 'en', targetLanguage: 'ru', terms: [term('pat', ['хлопок'])]};
 
