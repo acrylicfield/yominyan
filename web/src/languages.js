@@ -30,6 +30,8 @@ const LETTER = /[\p{Letter}\p{Letter_Number}]/gu;
  * @property {object} [transforms] finds base forms to search in definitions
  * @property {import('./misreadings.js').Misreadings} [misreadings] how its words are misread; without
  *   it, only exact matches are found
+ * @property {boolean} [hasOptionalAccents] whether words are also found when accents are missing, as "velka"
+ *   for "veľká"; Accents.kt has the same languages
  * @property {string[]} [articles] words before a definition's actual word ("to read"), ignored when
  *   matching a whole definition
  */
@@ -43,7 +45,16 @@ const LETTER = /[\p{Letter}\p{Letter_Number}]/gu;
 export const LANGUAGES = [
     {code: 'ru', yomitanId: 'ru', voice: 'ru', direction: 'fromRussian', script: /\p{Script=Cyrillic}/u, scanning: 'word', misreadings: MISREADINGS.ru},
     // Yomitan has no Slovak; Czech has the rules Slovak needs
-    {code: 'sk', yomitanId: 'cs', voice: 'sk', direction: 'toRussian', script: LATIN, scanning: 'word', misreadings: MISREADINGS.sk},
+    {
+        code: 'sk',
+        yomitanId: 'cs',
+        voice: 'sk',
+        direction: 'toRussian',
+        script: LATIN,
+        scanning: 'word',
+        hasOptionalAccents: true,
+        misreadings: MISREADINGS.sk,
+    },
     {
         code: 'en',
         yomitanId: 'en',

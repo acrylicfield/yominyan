@@ -160,6 +160,16 @@ export class FakeNativeBridge {
         }));
         this.findKnownHeadwords = this._respond('findKnownHeadwords', ({terms, dictionaries, inReadings}) => count(terms, this._select(dictionaries)
             .map((dictionary) => new Set(dictionary.terms.flatMap(({expression, reading}) => (inReadings ? [expression, reading] : [expression]))))));
+        // dictionaries from before the app stored accent-free keys have `hasUnaccentedKeys: false`
+        this.findAccentedHeadwords = this._respond('findAccentedHeadwords', ({terms, dictionaries}) => {
+            const headwords = this._select(dictionaries)
+                .filter(({sourceLanguage, hasUnaccentedKeys = true}) => sourceLanguage === 'sk' && hasUnaccentedKeys)
+                .flatMap((dictionary) => dictionary.terms.map(({expression}) => expression))
+                .filter((headword) => removeAccents(headword) !== headword.toLowerCase());
+            return terms.flatMap((key, index) => [...new Set(headwords)]
+                .filter((headword) => removeAccents(headword) === key)
+                .map((term) => ({index, term})));
+        });
         this.findKnownWords = this._respond('findKnownWords', ({terms, dictionaries}) => count(terms, this._select(dictionaries)
             .flatMap((dictionary) => dictionary.terms.map(({definitions}) => new Set(getWords(definitions))))));
         this.reverseSearch = this._respond('reverseSearch', ({forms, dictionaries}) => this._select(dictionaries)
@@ -243,5 +253,10 @@ function count(terms, sets) {
 
 /** The words of definitions as the app's full-text index stores them. */
 function getWords(definitions) {
-    return JSON.stringify(definitions).normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase().match(/[\p{Letter}\p{Number}]+/gu);
+    return removeAccents(JSON.stringify(definitions)).match(/[\p{Letter}\p{Number}]+/gu);
+}
+
+/** What `fold` in Accents.kt does. */
+function removeAccents(text) {
+    return text.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase();
 }

@@ -25,6 +25,10 @@ The lookup starts at the beginning of the selection and shows the longest match 
 
 Slovak and English words are also searched inside definitions. These matches appear under **Found in definitions**.
 
+You can leave out accents in Slovak words: `velka` finds `veľká`. If the text is a Slovak word itself, the accented words follow below it, so `byt` shows `byt` and then `byť`. Accents that you do type have to match.
+
+This needs Slovak dictionaries imported with Yominyan 0.5 or newer. [Import older ones again](#dictionaries), including the forms dictionary.
+
 If nothing matches exactly, Yominyan shows similar words. This helps with scanned text, where `книга` may read `кннга`. You can turn it off under **Settings › Results › Find misread words**.
 
 In the popup, the button at the top right opens the same word in the app. Tap a Chinese character in a headword to look up that character.
@@ -43,6 +47,7 @@ Yominyan imports Yomitan format 3 zips. If a dictionary does not say which langu
 - **Order:** drag dictionaries by their handle. Definitions appear in the same order.
 - **Turn off:** use the dictionary's switch.
 - **Update:** import the newer zip. Yominyan offers to replace the old version and keeps its place in the list.
+- **Import again:** import the same zip and choose to replace the dictionary. Do this once with Slovak dictionaries from before Yominyan 0.5, so that their words are found without accents.
 - **Frequency, pitch accent and kanji dictionaries:** import them like any other. Their data appears in the entries of the words. Frequencies do not change the order of results.
 
 Yomitan's exported dictionary collection cannot be imported. Use the dictionaries' original zips.

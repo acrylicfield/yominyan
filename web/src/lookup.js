@@ -1,5 +1,6 @@
 import {LanguageTransformer} from 'yomitan/js/language/language-transformer.js';
 import {Translator} from 'yomitan/js/language/translator.js';
+import {createAccentReplacements, getStarts, selectAccentedWords} from './accents.js';
 import {createTermEntry, DictionaryDatabase, FixedTerms} from './dictionary-database.js';
 import {fold} from './highlight.js';
 import {detectLanguages, getEastAsianRest, isLatin, isSingleCharacter, LANGUAGES, REVERSE_DIRECTIONS} from './languages.js';
@@ -33,9 +34,10 @@ const MAX_ACCENT_COST = 0.45;
 const MAX_BASE_FORMS = 12;
 
 /**
- * An entry to show and the language of its headword.
+ * An entry to show and the language of its headword. Entries for the text itself also have the
+ * priority of their dictionary, the highest being 0; entries that belong together share one.
  *
- * @typedef {{entry: import('dictionary').DictionaryEntry, language: string}} Result
+ * @typedef {{entry: import('dictionary').DictionaryEntry, language: string, priority?: number}} Result
  */
 
 /**
@@ -99,15 +101,17 @@ export class Lookup {
         const codes = new Set(languages.map(({code}) => code));
         const hasDictionaries = definitionDictionaries.length > 0 || this._dictionaries.some(({sourceLanguage}) => codes.has(sourceLanguage));
 
+        const accentedWords = this._findAccentedWords(query, languages);
         const isChosen = direction !== 'auto';
         const romanized = await this._findRomanized(query, isChosen ? languages : LANGUAGES, isChosen);
         const romanizedKeys = new Set(romanized.map(({entry}) => getHeadwordKey(entry)));
-        const otherHeadwords = (await this._findHeadwords(query, languages)).filter(({entry}) => !romanizedKeys.has(getHeadwordKey(entry)));
-        const headwords = [...romanized, ...otherHeadwords];
-        const results = {headwords, ...await this._findInDefinitions(query, TRANSLATION_LANGUAGES, definitionDictionaries, headwords)};
+        const written = await this._findWithAccents(query, languages, accentedWords);
+        const headwords = [...romanized, ...written.filter(({entry}) => !romanizedKeys.has(getHeadwordKey(entry)))];
+        const inDefinitions = await this._findInDefinitions(query, TRANSLATION_LANGUAGES, definitionDictionaries, headwords, accentedWords.get(query));
+        const results = {headwords, ...inDefinitions};
 
-        // a text that spells out a word, such as "nǐ hǎo", was not misread
-        const guessesWords = this._findsSimilarWords && romanized.length === 0 && !this._isReading(query);
+        // a text that only lacks accents, or that spells out a word, such as "nǐ hǎo", was not misread
+        const guessesWords = this._findsSimilarWords && accentedWords.size === 0 && romanized.length === 0 && !this._isReading(query);
         const similarWords = guessesWords ? await this._addSimilarWords(query, languages, definitionDictionaries, results) : [];
         const isMerged = similarWords.length > 0 || new Set(headwords.map(({language}) => language)).size > 1;
         if (isMerged) { sortHeadwords(headwords); }
@@ -207,17 +211,61 @@ export class Lookup {
         return typeof word === 'undefined' ? null : {word, cost: guesses.get(word)};
     }
 
-    /** Looks the text up in each language's own dictionaries; without `deinflect`, only as it is written. */
-    async _findHeadwords(query, languages, deinflect = true) {
+    /**
+     * Finds the words that the text, or a shorter start of it, stands for when accents are missing.
+     *
+     * @returns {Map<string, string[]>} the words of each start that has some
+     */
+    _findAccentedWords(query, languages) {
+        const dictionaries = languages.filter(({hasOptionalAccents}) => hasOptionalAccents).flatMap((language) => this._getDictionariesFrom(language));
+        if (dictionaries.length === 0) { return new Map(); }
+
+        const starts = getStarts(query);
+        const found = this._bridge.query('findAccentedHeadwords', {terms: starts.map(fold), dictionaries: dictionaries.map(({title}) => title)});
+
+        const accentedWords = new Map();
+        for (const [i, start] of starts.entries()) {
+            const words = found.filter(({index}) => index === i).map(({term}) => term);
+            const selected = selectAccentedWords(start, words);
+            if (selected.length > 0) { accentedWords.set(start, selected); }
+        }
+        return accentedWords;
+    }
+
+    /**
+     * Looks the text up in each language's own dictionaries, and with it the words it stands for when
+     * accents are missing.
+     *
+     * @param {Map<string, string[]>} accentedWords what `_findAccentedWords` returns
+     */
+    async _findWithAccents(query, languages, accentedWords) {
+        const textReplacements = createAccentReplacements(accentedWords);
+        const results = [];
+        for (const language of languages) {
+            const exact = await this._findHeadwords(query, [language]);
+            const hasAccentedWords = language.hasOptionalAccents && accentedWords.size > 0;
+            const accented = hasAccentedWords ? await this._findHeadwords(query, [language], {textReplacements}) : [];
+            results.push(...addAccented(exact, accented));
+        }
+        return results;
+    }
+
+    /**
+     * Looks the text up in each language's own dictionaries.
+     *
+     * @param {Partial<import('translation').FindTermsOptions>} [changedOptions] such as `deinflect: false`, to
+     *   find the text only as it is written
+     */
+    async _findHeadwords(query, languages, changedOptions = {}) {
         const results = [];
         for (const language of languages) {
             const dictionaries = this._getDictionariesFrom(language);
             if (dictionaries.length === 0 || query.length === 0) { continue; }
 
             const text = language.scanning === 'letter' ? query.slice(0, MAX_LETTER_SCAN_LENGTH) : query;
-            const options = {...createFindTermsOptions(language, dictionaries), deinflect};
+            const options = {...createFindTermsOptions(language, dictionaries), ...changedOptions};
             const {dictionaryEntries} = await this._translator.findTerms('group', text, options);
-            results.push(...dictionaryEntries.map((entry) => ({entry, language: language.code})));
+            results.push(...dictionaryEntries.map((entry) => ({entry, language: language.code, priority: entry.dictionaryIndex})));
         }
         return results;
     }
@@ -238,7 +286,7 @@ export class Lookup {
             const spellings = getSpellings?.(word) ?? [word];
             for (const spelling of new Set([...spellings, ...this._findGuessedReadings(word, language, isChosen)])) {
                 // spellings are complete already, so changing or shortening them finds nothing more
-                const headwords = await this._findHeadwords(spelling, [language], typeof getSpellings === 'undefined');
+                const headwords = await this._findHeadwords(spelling, [language], {deinflect: typeof getSpellings === 'undefined'});
                 results.push(...headwords.filter(({entry}) => entry.maxOriginalTextLength === spelling.length));
             }
         }
@@ -285,36 +333,44 @@ export class Lookup {
     /**
      * The text and the base forms it may come from: English ones from Yomitan's transforms, and
      * the lemmas that form-of entries in the languages' dictionaries name.
+     *
+     * @param {string[]} accentedWords words that the text stands for when accents are missing
      */
-    async _getSearchedForms(query, languages) {
+    async _getSearchedForms(query, languages, accentedWords) {
         const text = query.toLowerCase();
         if (text.length === 0) { return []; }
-        const forms = new Set([text]);
+        // the search ignores accents, so "súd" would find the same as "sud"
+        const forms = new Map([[fold(text), text]]);
+        const addForm = (form) => {
+            const folded = fold(form);
+            if (!forms.has(folded)) { forms.set(folded, form); }
+        };
 
         const codes = new Set(languages.map(({code}) => code));
         const dictionaries = createEnabledDictionaryMap(this._dictionaries.filter(({sourceLanguage}) => codes.has(sourceLanguage)));
-        for (const {definitions} of await this._database.findTermsBulk([...new Set([query, text])], dictionaries)) {
+        for (const {definitions} of await this._database.findTermsBulk([...new Set([query, text, ...accentedWords])], dictionaries)) {
             for (const definition of definitions) {
-                if (Array.isArray(definition)) { forms.add(definition[0].toLowerCase()); }
+                if (Array.isArray(definition)) { addForm(definition[0].toLowerCase()); }
             }
         }
 
         for (const transformer of this._transformers.values()) {
             for (const {text: form} of transformer.transform(text)) {
-                if (form.length > 1) { forms.add(form); }
+                if (form.length > 1) { addForm(form); }
             }
         }
-        return [...forms].slice(0, MAX_BASE_FORMS + 1);
+        return [...forms.values()].slice(0, MAX_BASE_FORMS + 1);
     }
 
     /**
      * Searches inside definitions for the text and its base forms, leaving out the entries that
      * `headwords` shows.
      *
+     * @param {string[]} [accentedWords] see `_getSearchedForms`
      * @returns {Promise<Pick<LookupResults, 'searchedForms'|'definitionMatches'>>} best match first
      */
-    async _findInDefinitions(text, languages, dictionaries, headwords) {
-        const searchedForms = dictionaries.length > 0 ? await this._getSearchedForms(text, languages) : [];
+    async _findInDefinitions(text, languages, dictionaries, headwords, accentedWords = []) {
+        const searchedForms = dictionaries.length > 0 ? await this._getSearchedForms(text, languages, accentedWords) : [];
         if (searchedForms.length === 0) { return {searchedForms, definitionMatches: []}; }
 
         const rows = this._bridge.query('reverseSearch', {
@@ -383,13 +439,43 @@ function getHeadwordKey({headwords: [{term, reading}]}) {
 }
 
 /**
+ * Adds the entries of accented words to those that the text itself finds in the same language. Where
+ * both match the same part of the text, the accented words follow the text's own entries, and all of
+ * them get the highest priority among them, so that no other language comes between.
+ *
+ * @param {Result[]} exact
+ * @param {Result[]} accented may repeat entries of `exact`
+ * @returns {Result[]} longer matches first
+ */
+function addAccented(exact, accented) {
+    const shown = new Set(exact.map(({entry}) => getHeadwordKey(entry)));
+    const added = accented.filter(({entry}) => !shown.has(getHeadwordKey(entry)));
+
+    for (const length of new Set(added.map(getMatchLength))) {
+        const hasLength = (result) => getMatchLength(result) === length;
+        const exactMatches = exact.filter(hasLength);
+        if (exactMatches.length === 0) { continue; }
+
+        const group = [...exactMatches, ...added.filter(hasLength)];
+        const highest = Math.min(...group.map(({priority}) => priority));
+        for (const result of group) { result.priority = highest; }
+    }
+    return [...exact, ...added].sort((a, b) => getMatchLength(b) - getMatchLength(a));
+}
+
+/** How much of the text the entry matches. */
+function getMatchLength({entry}) {
+    return entry.maxOriginalTextLength;
+}
+
+/**
  * Puts entries of several lookups into one order: longer matches first, then by the priority of
  * their dictionaries. Entries where both are equal stay in the order Yomitan gave them.
  *
  * @param {Result[]} headwords
  */
 function sortHeadwords(headwords) {
-    headwords.sort(({entry: a}, {entry: b}) => b.maxOriginalTextLength - a.maxOriginalTextLength || a.dictionaryIndex - b.dictionaryIndex);
+    headwords.sort((a, b) => getMatchLength(b) - getMatchLength(a) || a.priority - b.priority);
 }
 
 /**

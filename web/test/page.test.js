@@ -435,6 +435,149 @@ describe('lookup from Japanese, Chinese and Korean', () => {
     });
 });
 
+describe('Slovak words without their accents', () => {
+    /** A Slovak dictionary with the words as headwords, each defined by its own name in capitals. */
+    const slovak = (words, fields = {}) => ({...SLOVAK_RUSSIAN, terms: words.map((word) => term(word, [word.toUpperCase()])), ...fields});
+    const slovakForms = (...forms) => ({...SK_FORMS, terms: forms.map(([form, lemma]) => formOf(form, lemma, ['form']))});
+    const english = (...words) => ({
+        title: 'en-ru', revision: '1', sourceLanguage: 'en', targetLanguage: 'ru', terms: words.map((word) => term(word, [`English ${word}`])),
+    });
+    const definitions = (page) => page.texts('#dictionary-entries .gloss-content');
+    const turnGuessesOff = (native) => { native.settings.findsSimilarWords = false; };
+
+    for (const findsSimilarWords of [true, false]) {
+        it(`finds the headword of an accented form, and searches definitions for it, when guesses are ${findsSimilarWords ? 'on' : 'off'}`, async () => {
+            const russian = {...RUSSIAN_SLOVAK, terms: [term('большой', [senses('veľký')])]};
+            const page = openPage([russian, slovak(['veľký']), slovakForms(['veľká', 'veľký'])], (native) => {
+                native.settings.findsSimilarWords = findsSimilarWords;
+            });
+
+            await page.lookup('velka');
+
+            assert.deepEqual(page.headwords('dictionary-entries'), ['veľký']);
+            assert.deepEqual(page.texts('#dictionary-entries .inflection'), ['form']);
+            assert.deepEqual(page.headwords('definition-matches'), ['большой']);
+            assert.deepEqual(page.texts('#definition-matches mark'), ['veľký']);
+            assert.equal(page.document.getElementById('similar-words').hidden, true);
+        });
+    }
+
+    it('makes no guesses, and one query for all dictionaries', async () => {
+        const page = openPage([slovak(['veľký']), slovakForms(['veľká', 'veľký'])]);
+
+        await page.lookup('velka zena');
+
+        assert.equal(page.native.calls.filter((method) => method === 'findAccentedHeadwords').length, 1);
+        assert.equal(page.native.calls.includes('findKnownHeadwords'), false);
+        assert.equal(page.native.calls.includes('findKnownWords'), false);
+    });
+
+    it('shows accented words directly below the word that the text is itself', async () => {
+        const page = openPage([slovak(['byť', 'byt'])]);
+
+        await page.lookup('byt');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['byt', 'byť']);
+    });
+
+    it('keeps both together at the highest priority among their dictionaries', async () => {
+        const accented = slovak(['päť'], {title: 'first'});
+        const plain = slovak(['pat'], {title: 'last'});
+        const page = openPage([accented, english('pat'), plain]);
+
+        await page.lookup('pat');
+
+        assert.deepEqual(definitions(page), ['PAT', 'PÄŤ', 'English pat']);
+    });
+
+    it('puts accented words before or after an English word by priority when no Slovak word matches exactly', async () => {
+        const page = openPage([slovak(['šťať', 'štát', 'stáť', 'sťať', 'stať']), english('stat')]);
+
+        await page.lookup('stat');
+        const slovakFirst = page.headwords('dictionary-entries');
+        page.native.dictionaries.reverse();
+        page.window.yominyan.refresh();
+        await page.lookup('stat');
+
+        assert.deepEqual(slovakFirst, ['stať', 'stáť', 'sťať', 'štát', 'šťať', 'stat']);
+        assert.deepEqual(page.headwords('dictionary-entries'), ['stat', 'stať', 'stáť', 'sťať', 'štát', 'šťať']);
+    });
+
+    for (const [text, words, expected] of [
+        ['velká', ['veľká', 'velka'], ['veľká']],
+        ['velká', ['veľka'], []],
+        ['súd', ['súd', 'súď'], ['súd']],
+        ['Súd', ['súd', 'súď'], ['súd']],
+        ['Byt', ['byt', 'byť'], ['byt', 'byť']],
+        ['VELKA', ['veľká'], ['veľká']],
+        ['zilina', ['Žilina'], ['Žilina']],
+        ['vianocny stromcek', ['vianočný stromček'], ['vianočný stromček']],
+        ['velka'.normalize('NFD'), ['veľká'], ['veľká']],
+        ['(velka)?', ['veľká'], ['veľká']],
+    ]) {
+        it(`finds ${expected.join(', ') || 'nothing'} for ${text} when the dictionary has ${words.join(', ')}`, async () => {
+            const page = openPage([slovak(words)], turnGuessesOff);
+
+            await page.lookup(text);
+
+            assert.deepEqual(page.headwords('dictionary-entries'), expected);
+        });
+    }
+
+    it('leaves words that differ only in capitals to Yomitan', async () => {
+        const page = openPage([slovak(['mat', 'MAT', 'mať'])], turnGuessesOff);
+
+        await page.lookup('mat');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['mat', 'mať']);
+    });
+
+    it('still shows a word that the text is a form of', async () => {
+        const page = openPage([slovak(['sud', 'súd']), slovakForms(['sud', 'súd'], ['súd', 'sud'], ['súď', 'súdiť'])]);
+
+        await page.lookup('súd');
+        const withAccent = page.headwords('dictionary-entries');
+        await page.lookup('sud');
+
+        assert.deepEqual(withAccent, ['súd', 'sud']);
+        assert.deepEqual(page.headwords('dictionary-entries'), ['sud', 'súd']);
+    });
+
+    it('applies the rules to each shorter start of the text', async () => {
+        const page = openPage([slovak(['byť v pohode', 'byť', 'byt', 'veľká']), english('byt')]);
+
+        await page.lookup('velka zena');
+        const oneWord = page.headwords('dictionary-entries');
+        await page.lookup('byt v pohode');
+
+        assert.deepEqual(oneWord, ['veľká']);
+        assert.deepEqual(definitions(page), ['BYŤ V POHODE', 'BYT', 'BYŤ', 'English byt']);
+    });
+
+    it('searches definitions only for the base forms of what the whole text finds', async () => {
+        const russian = {...RUSSIAN_SLOVAK, terms: [term('большой', [senses('veľký')])]};
+        const page = openPage([russian, slovak(['veľký']), slovakForms(['veľká', 'veľký'])], turnGuessesOff);
+
+        await page.lookup('velka zena');
+
+        assert.deepEqual(page.headwords('dictionary-entries'), ['veľký']);
+        assert.deepEqual(page.headwords('definition-matches'), []);
+    });
+
+    it('finds words that can be read as pinyin, unless Chinese is chosen', async () => {
+        const page = openPage([slovak(['žena']), CHINESE_ENGLISH]);
+
+        await page.lookup('zena');
+        const automatic = page.headwords('dictionary-entries');
+        const queries = page.native.calls.filter((method) => method === 'findAccentedHeadwords').length;
+        await page.lookup('zena', 'fromChinese');
+
+        assert.deepEqual(automatic, ['žena']);
+        assert.deepEqual(page.headwords('dictionary-entries'), []);
+        assert.equal(page.native.calls.filter((method) => method === 'findAccentedHeadwords').length, queries);
+    });
+});
+
 describe('misread words', () => {
     for (const [text, word, headword] of [
         ['кннгами', 'книгами', 'книга'],
@@ -467,12 +610,13 @@ describe('misread words', () => {
         assert.equal(page.document.getElementById('similar-words').hidden, true);
     });
 
-    it('finds Slovak words without their accents', async () => {
-        const page = openPage([{...SLOVAK_RUSSIAN, terms: [term('čítať', [senses('читать')])]}, RUSSIAN_SLOVAK]);
+    it('guesses the accents of Slovak words when the dictionary was imported before the app stored keys without them', async () => {
+        const page = openPage([{...SLOVAK_RUSSIAN, hasUnaccentedKeys: false, terms: [term('čítať', [senses('читать')])]}, RUSSIAN_SLOVAK]);
 
         await page.lookup('citat');
 
         assert.deepEqual(page.headwords('dictionary-entries'), ['čítať']);
+        assert.deepEqual(page.texts('#similar-word-list a'), ['čítať']);
     });
 
     it('searches definitions for the similar word, and marks it there', async () => {

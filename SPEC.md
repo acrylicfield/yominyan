@@ -85,6 +85,7 @@ Some dictionaries contain audio references. Ignore them without crashing; word a
 - Other bridge calls:
   - `getSettings()`, `getEnabledDictionaries()`, `getCustomCss()`
   - `reverseSearch(query, langs)` (§4.3)
+  - `findAccentedHeadwords(terms, dictionaries)`: the Slovak headwords that equal a term without their accents (§4.2), for all dictionaries at once
   - `openInApp(query)`, `onResults()`, `log(msg)`
 
 ### 2.3 Performance targets (Galaxy A55)
@@ -102,9 +103,9 @@ Some dictionaries contain audio references. Ignore them without crashing; word a
 ```
 dictionaries(id PK, title UNIQUE, revision, format, author, source_lang, target_lang,
              priority INT, enabled INT, styles_css TEXT, index_json TEXT, imported_at)
-terms(id PK, dict_id FK, expression, reading, definition_tags, rules, score INT,
+terms(id PK, dict_id FK, expression, unaccented, reading, definition_tags, rules, score INT,
       glossary_json TEXT, sequence INT, term_tags, is_form_of INT)
-  INDEX(expression), INDEX(reading), INDEX(dict_id, sequence)
+  INDEX(expression), INDEX(unaccented), INDEX(reading), INDEX(dict_id, sequence)
 term_meta(id PK, dict_id FK, expression, mode, data_json)   INDEX(expression)
 tags(dict_id FK, name, category, sort_order, notes, score)   INDEX(dict_id, name)
 glossary_fts  — FTS over plain text of glossaries, rowid = terms.id,
@@ -112,6 +113,7 @@ glossary_fts  — FTS over plain text of glossaries, rowid = terms.id,
 history(id PK, query UNIQUE, last_used_at, count)
 ```
 - **FTS:** use FTS5 with a tokenizer that folds case and diacritics (`unicode61 remove_diacritics 2`). The platform SQLite may lack FTS5, so use a bundled SQLite: `androidx.sqlite:sqlite-bundled`, or `io.requery:sqlite-android` if the former lacks FTS5. Verify FTS5 at startup in a test.
+- `unaccented` is the headword in lowercase and without accents. Only Slovak headwords that have accents get one. The app computes it with `java.text.Normalizer`, and `fold` in `web/src/highlight.js` must return the same.
 - Store `glossary_json` verbatim; `Translator` and `DisplayGenerator` consume it as-is.
 - Use Room or raw SQLite, your call. Prefer raw/`androidx.sqlite` if Room complicates FTS5 or bulk inserts.
 
@@ -148,10 +150,16 @@ For the input text (trimmed, max ~100 chars):
   - scanning from the start of the selection, longest match first, with shorter matches below
   - dictionary order = user priority
 - **Form-of resolution:** dictionaries' `[lemma, [rules]]` entries resolve to the lemma's entries and show the inflection chain, exactly as in Yomitan. This is how Russian inflection works, since Yomitan has no Russian transforms (it ships only ё/е and stress-mark preprocessors for ru). That's why §7 exists.
+- **Slovak words without their accents:** `velka` finds `veľká`. For the text and each shorter start of it, the page asks for the headwords with the same `unaccented` key. `Translator` then looks these up in place of the text, so form-of entries resolve as usual.
+  - When the text is a Slovak word itself, its entries come first and the accented words directly below: `byt`, then `byť`. Together they take the highest dictionary priority among them.
+  - When it is not, the accented words rank like exact matches.
+  - Accents in the text have to match: `velká` finds `veľká`. A text with accents that is a Slovak word gets no additional words.
+  - This applies whenever Slovak is among the languages of the lookup, also when "Find misread words" is off. When it finds a word, misread words are not guessed.
+  - Dictionaries imported before Yominyan 0.5 have no such keys. For them, missing accents are only guessed when nothing matches exactly.
 - Frequency meta from `term_meta` (if any dictionary has it) displays as Yomitan does.
 
 ### 4.3 Reverse lookup ("Found in definitions")
-- Query FTS with the query string. Also query with its English deinflection candidates when English transforms produce any, and with Slovak lemma candidates from an imported sk forms dictionary (§7) when present. Restrict to the target-language dictionaries.
+- Query FTS with the query string. Also query with its English deinflection candidates when English transforms produce any, and with Slovak lemma candidates from an imported sk forms dictionary (§7) when present. These include the lemmas of the accented words that the whole text stands for (§4.2). Restrict to the target-language dictionaries.
 - Match whole tokens; ignore diacritics and case. A multi-word query is a phrase match first, then an all-tokens match.
 - Rank:
   1. Exact match of a whole glossary item, e.g. a definition that is exactly `kniha`.
