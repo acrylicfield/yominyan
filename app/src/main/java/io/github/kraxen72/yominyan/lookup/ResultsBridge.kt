@@ -54,6 +54,9 @@ class ResultsBridge(private val queries: DictionaryQueries, private val page: Pa
     fun findKnownHeadwords(request: String): String = queries.findKnownHeadwords(request)
 
     @JavascriptInterface
+    fun findAccentedHeadwords(request: String): String = queries.findAccentedHeadwords(request)
+
+    @JavascriptInterface
     fun findKnownWords(request: String): String = queries.findKnownWords(request)
 
     @JavascriptInterface

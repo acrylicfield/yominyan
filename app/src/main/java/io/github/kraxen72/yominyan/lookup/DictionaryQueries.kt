@@ -136,6 +136,22 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
         }
     }
 
+    /** Finds the headwords with accents that equal one of the terms, which are written without accents and in lowercase. */
+    fun findAccentedHeadwords(request: String): String {
+        val search = json.decodeFromString<TermsRequest>(request)
+        val keysJson = search.terms.toJsonArray()
+        val found = readEach(select(search.dictionaries)) { findAccentedHeadwords(keysJson) }
+        val headwords = found.flatMap { (_, matches) -> matches.map { it.index to it.row } }.distinct()
+        return rows {
+            for ((index, headword) in headwords) {
+                addRow {
+                    append("\"index\":").append(index)
+                    appendText("term", headword)
+                }
+            }
+        }
+    }
+
     /** Returns which of the words occur in definitions, and in how many entries. */
     fun findKnownWords(request: String): String {
         val search = json.decodeFromString<TermsRequest>(request)

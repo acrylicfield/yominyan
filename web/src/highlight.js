@@ -61,7 +61,10 @@ function splitWords(text) {
     return (text.match(WORD) ?? []).map(fold);
 }
 
-/** Removes what the search in definitions ignores: diacritics and case. */
+/**
+ * Removes what the search in definitions ignores: diacritics and case. `fold` in Accents.kt must
+ * return the same, because dictionaries store headwords that way.
+ */
 export function fold(word) {
     return word.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase();
 }

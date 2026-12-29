@@ -271,6 +271,46 @@ class DictionaryQueriesTest {
         assertEquals(mapOf("kniha" to 3L, "jedlicka" to 1L, "book" to 1L), words)
     }
 
+    private fun findAccented(vararg keys: String, dictionaries: List<String>): List<Pair<Int, String>> {
+        val request = JSONObject().put("terms", JSONArray(keys.toList())).put("dictionaries", JSONArray(dictionaries))
+        return parse(queries.findAccentedHeadwords(request.toString())).map { it.getInt("index") to it.getString("term") }
+    }
+
+    @Test
+    fun `finds Slovak words and forms without their accents, each once for all dictionaries`() {
+        import(
+            DictionaryZip("Words", "sk", "ru")
+                .term("byt", senses("квартира"))
+                .term("byť", senses("быть"))
+                .term("byť", senses("существовать"))
+                .term("Žilina", senses("Жилина"))
+                .term("vianočný stromček", senses("ёлка")),
+            DictionaryZip("Forms", "sk", "sk").formOf("veľká", "veľký", "fem").formOf("byť", "byt", "form"),
+        )
+
+        val found = findAccented("velka zena", "velka", "byt", "zilina", "vianocny stromcek", dictionaries = listOf("Words", "Forms"))
+
+        assertEquals(setOf(1 to "veľká", 2 to "byť", 3 to "Žilina", 4 to "vianočný stromček"), found.toSet())
+        assertEquals(4, found.size)
+    }
+
+    @Test
+    fun `finds nothing without accents in other languages or in files from before their keys were stored`() = runBlocking {
+        import(
+            DictionaryZip("English", "en", "ru").term("café", senses("кафе")),
+            DictionaryZip("Old", "sk", "ru").term("byť", senses("быть")),
+        )
+        val file = File(folder.root, "dictionaries").listFiles()!!.maxBy { it.name }
+        openDatabase(file).use { connection ->
+            connection.execute("DROP INDEX terms_unaccented")
+            connection.execute("ALTER TABLE terms DROP COLUMN unaccented")
+        }
+
+        assertEquals(emptyList<Pair<Int, String>>(), findAccented("cafe", "byt", dictionaries = listOf("English", "Old")))
+        val exact = parse(queries.findTermsBulk("""{"terms":["byť"],"dictionaries":["Old"]}"""))
+        assertEquals(listOf("byť"), exact.map { it.getString("term") })
+    }
+
     @Test
     fun `finds known readings only when asked to`() {
         import(DictionaryZip("Test ja-en", "ja", "en").term("切手", senses("stamp"), reading = "きって"))

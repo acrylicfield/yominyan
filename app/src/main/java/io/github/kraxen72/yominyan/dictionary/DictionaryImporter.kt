@@ -22,6 +22,7 @@ import java.util.zip.ZipFile
 /** A term bank row on its way into the database. [text] is null for a form-of entry. */
 internal class ImportedTerm(
     val expression: String,
+    val unaccentedKey: String?,
     val reading: String,
     val definitionTags: String,
     val termTags: String,
@@ -257,7 +258,9 @@ private fun JsonReader.readTerm(sourceLanguage: String): ImportedTerm {
     val sequence = if (hasNext()) nextDouble().toLong() else 0
     val termTags = if (hasNext()) nextStringOrEmpty() else ""
     val text = if (isFormOf) null else GlossaryText.of(glossaryJson, sourceLanguage)
-    return ImportedTerm(expression, reading, definitionTags, termTags, rules, score, sequence, glossaryJson, text)
+    return ImportedTerm(
+        expression, unaccentedKey(expression, sourceLanguage), reading, definitionTags, termTags, rules, score, sequence, glossaryJson, text,
+    )
 }
 
 /** `[expression or character, mode, data]` */

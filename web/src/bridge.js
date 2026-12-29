@@ -18,7 +18,7 @@ export class Bridge {
     /**
      * Runs one database query for many items at once.
      *
-     * @param {'findTermsBulk'|'findTermsExactBulk'|'findTermsBySequenceBulk'|'findTermMetaBulk'|'findKanjiBulk'|'findKanjiMetaBulk'|'findTagMetaBulk'|'reverseSearch'|'findKnownHeadwords'|'findKnownWords'} method
+     * @param {'findTermsBulk'|'findTermsExactBulk'|'findTermsBySequenceBulk'|'findTermMetaBulk'|'findKanjiBulk'|'findKanjiMetaBulk'|'findTagMetaBulk'|'reverseSearch'|'findKnownHeadwords'|'findAccentedHeadwords'|'findKnownWords'} method
      * @param {object} request
      * @returns {object[]}
      */

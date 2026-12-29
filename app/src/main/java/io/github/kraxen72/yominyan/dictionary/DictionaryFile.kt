@@ -19,8 +19,13 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
     private var isClosed = false
 
     /** Files from before Yominyan 0.4 have no index of whole equivalents, and none of text lengths. */
-    private val hasWholeEquivalents =
-        connection.query("SELECT 1 FROM pragma_table_info('glossary_fts') WHERE name = 'whole_leading'") { true }.isNotEmpty()
+    private val hasWholeEquivalents = hasColumn("glossary_fts", "whole_leading")
+
+    /** Files from before Yominyan 0.5 have no keys of headwords without their accents. */
+    private val hasUnaccentedKeys = hasColumn("terms", "unaccented")
+
+    private fun hasColumn(table: String, column: String): Boolean =
+        connection.query("SELECT 1 FROM pragma_table_info(?) WHERE name = ?", table, column) { true }.isNotEmpty()
 
     /** A term row; [readingOrNull] is null when it equals the expression. */
     class Term(
@@ -89,6 +94,15 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
         termsJson,
         inReadings,
     ) { it.getText(0) }
+
+    /** Finds the headwords with accents that equal one of [keysJson], a JSON array of [fold]ed words, without them. */
+    fun findAccentedHeadwords(keysJson: String): List<Match<String>> {
+        if (!hasUnaccentedKeys) return emptyList()
+        return select(
+            "SELECT DISTINCT q.key, t.expression FROM json_each(?) q CROSS JOIN terms t ON t.unaccented = q.value",
+            keysJson,
+        ) { Match(it.getInt(0), it.getText(1)) }
+    }
 
     /** Returns those of [wordsJson] that occur in definitions; they must be lowercase and without diacritics. */
     fun findKnownWords(wordsJson: String): List<Word> = select(
@@ -249,8 +263,10 @@ internal class DictionaryFileWriter(file: File) : Closeable {
 
     private val insertTerm = connection.prepare(
         """
-        INSERT INTO terms (id, expression, reading, definition_tags, term_tags, rules, score, sequence, is_form_of, text_length, glossary)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO terms (
+            id, expression, unaccented, reading, definition_tags, term_tags, rules, score, sequence, is_form_of, text_length, glossary
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
     )
     private val insertText = connection.prepare(
@@ -285,6 +301,7 @@ internal class DictionaryFileWriter(file: File) : Closeable {
             insertTerm.bindAll(
                 id,
                 term.expression,
+                term.unaccentedKey,
                 term.reading.takeIf { it.isNotEmpty() && it != term.expression },
                 term.definitionTags,
                 term.termTags,
@@ -365,6 +382,7 @@ internal class DictionaryFileWriter(file: File) : Closeable {
             CREATE TABLE terms (
                 id INTEGER PRIMARY KEY,
                 expression TEXT NOT NULL,
+                unaccented TEXT, -- see unaccentedKey
                 reading TEXT, -- null when it equals the expression
                 definition_tags TEXT NOT NULL,
                 term_tags TEXT NOT NULL,
@@ -405,6 +423,7 @@ internal class DictionaryFileWriter(file: File) : Closeable {
 
         val INDEXES = listOf(
             "CREATE INDEX terms_expression ON terms (expression)",
+            "CREATE INDEX terms_unaccented ON terms (unaccented, expression) WHERE unaccented IS NOT NULL",
             "CREATE INDEX terms_reading ON terms (reading) WHERE reading IS NOT NULL",
             "CREATE INDEX terms_sequence ON terms (sequence) WHERE is_form_of = 0",
             "CREATE INDEX terms_text_length ON terms (id, text_length, expression)",
