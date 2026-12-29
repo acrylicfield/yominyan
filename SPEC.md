@@ -162,12 +162,14 @@ For the input text (trimmed, max ~100 chars):
 - Query FTS with the query string. Also query with its English deinflection candidates when English transforms produce any, and with Slovak lemma candidates from an imported sk forms dictionary (§7) when present. These include the lemmas of the accented words that the whole text stands for (§4.2). Restrict to the target-language dictionaries.
 - Match whole tokens; ignore diacritics and case. A multi-word query is a phrase match first, then an all-tokens match.
 - Rank:
-  1. Exact match of a whole glossary item, e.g. a definition that is exactly `kniha`.
-  2. The match occurs among the first glossary items.
-  3. Shorter glossary text.
-  4. Dictionary priority.
+  1. Translations of the word: entries with it, or its base form, as a whole glossary item, whose headword is a translation in the headword entries shown above. For `veľká`, the entry `veľký` names `большо́й`, so `большой` comes first. They follow the order in which the headword entries name them.
+  2. Exact match of a whole glossary item, e.g. a definition that is exactly `kniha`.
+  3. The match occurs among the first glossary items.
+  4. Shorter glossary text.
+  5. Dictionary priority.
 
-  Cap at 50 results.
+  Cap at 50 results, after ranking.
+- The page passes the translations on without their stress marks (U+0301), and headwords are compared without them; й and ё stay distinct from и and е. Words in examples, idioms and notes do not count as translations. For `(по)нести́`, both `нести` and `понести` do.
 - Render matched entries with the same `DisplayGenerator` as forward results, in a separate section titled **Found in definitions**, below any headword results. Highlight the matched token inside the rendered definitions (wrap it in `<mark>` after render, styled subtly).
 
 ### 4.4 Empty results

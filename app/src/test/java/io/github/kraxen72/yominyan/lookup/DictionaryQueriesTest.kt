@@ -57,9 +57,10 @@ class DictionaryQueriesTest {
 
     private fun parse(json: String): List<JSONObject> = JSONArray(json).run { List(length(), ::getJSONObject) }
 
-    private fun reverseSearch(vararg forms: String, limit: Int = 50): List<String> {
+    private fun reverseSearch(vararg forms: String, translations: List<String> = emptyList(), limit: Int = 50): List<String> {
         val request = JSONObject()
             .put("forms", JSONArray(forms.toList()))
+            .put("translations", JSONArray(translations))
             .put("articles", JSONArray(listOf("to", "a", "an", "the")))
             .put("dictionaries", JSONArray(runBlocking { repository.load() }.map { it.title }))
             .put("limit", limit)
@@ -168,6 +169,64 @@ class DictionaryQueriesTest {
     }
 
     @Test
+    fun `puts translations first, in their order, and keeps the order of the rest`() {
+        import(
+            DictionaryZip("First", "ru", "sk")
+                .term("редкий", senses("veľký"))
+                .term("обширный", senses("veľký, široký"))
+                .term("крупный", senses("a, b, c, veľký"))
+                .term("пример", senseWithExample("ukážka", "ru", "x", "sk", "veľký"))
+                .term("часть", senses("veľký dom")),
+            DictionaryZip("Second", "ru", "sk").term("большой", senses("veľký, značný, rozsiahly, dospelý")),
+        )
+
+        val translations = listOf("большой", "пример", "крупный", "часть")
+
+        assertEquals(listOf("редкий", "обширный", "большой", "крупный", "часть", "пример"), reverseSearch("veľká", "veľký"))
+        assertEquals(
+            listOf("большой", "крупный", "редкий", "обширный", "часть", "пример"),
+            reverseSearch("veľká", "veľký", translations = translations),
+        )
+    }
+
+    @Test
+    fun `finds the translation among the longest of more whole equivalents than the limit`() {
+        val zip = DictionaryZip("Many", "ru", "sk")
+        repeat(80) { zip.term("слово$it", senses("veľký")) }
+        zip.term("большой", senses("veľký, značný, rozsiahly, dospelý"))
+        import(zip)
+
+        val found = reverseSearch("veľký", translations = listOf("большой"))
+
+        assertEquals(50, found.size)
+        assertEquals(listOf("большой", "слово0", "слово1"), found.take(3))
+    }
+
+    @Test
+    fun `finds translations among more Chinese words than are compared by how common they are`() {
+        val zip = DictionaryZip("Chinese", "zh", "en")
+        repeat(250) { zip.term("词$it", senses("book")) }
+        zip.term("书", senses("a book, a letter, a document"))
+        import(zip)
+
+        assertEquals("书", reverseSearch("book", translations = listOf("书")).first())
+    }
+
+    @Test
+    fun `compares translations without stress marks, but keeps й and ё`() {
+        import(
+            DictionaryZip("Stress", "ru", "sk")
+                .term("е", senses("kniha"))
+                .term("ё", senses("kniha"))
+                .term("мои", senses("kniha"))
+                .term("мой", senses("kniha"))
+                .term("кни́га", senses("kniha, zväzok")),
+        )
+
+        assertEquals(listOf("книга", "мой", "ё", "е", "мои"), reverseSearch("kniha", translations = listOf("книга", "мой", "ё")).map { it.replace("\u0301", "") })
+    }
+
+    @Test
     fun `puts Chinese words that start many others before rare ones with shorter definitions`() {
         import(
             DictionaryZip("Test zh-en", "zh", "en")
@@ -215,6 +274,7 @@ class DictionaryQueriesTest {
         }
 
         assertEquals(listOf("whole", "late", "part"), reverseSearch("bank"))
+        assertEquals(listOf("late", "whole", "part"), reverseSearch("bank", translations = listOf("part", "late")))
     }
 
     @Test

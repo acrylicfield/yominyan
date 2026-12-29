@@ -43,6 +43,7 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     @Serializable
     private class ReverseSearchRequest(
         val forms: List<String>,
+        val translations: List<String>,
         val articles: List<String>,
         val dictionaries: List<String>,
         val limit: Int,
@@ -182,11 +183,16 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     fun reverseSearch(request: String): String {
         val search = json.decodeFromString<ReverseSearchRequest>(request)
         val dictionaries = select(search.dictionaries)
-        val ranked = ReverseSearch(search.forms, search.articles).run(dictionaries.size, search.limit) { index, query, limit ->
-            val dictionary = dictionaries[index]
-            val prefersCommonWords = query.wholeEquivalents != null && dictionary.sourceLanguage in LANGUAGES_WITH_COMPOUNDS
-            read(dictionary) { if (prefersCommonWords) searchCommonWords(query, limit) else searchDefinitions(query, limit) }
-        }
+        val ranked = ReverseSearch(search.forms, search.translations, search.articles).run(
+            dictionaries.size,
+            search.limit,
+            search = { index, query, limit ->
+                val dictionary = dictionaries[index]
+                val prefersCommonWords = query.wholeEquivalents != null && dictionary.sourceLanguage in LANGUAGES_WITH_COMPOUNDS
+                read(dictionary) { if (prefersCommonWords) searchCommonWords(query, limit) else searchDefinitions(query, limit) }
+            },
+            searchTranslations = { index, query, translations -> read(dictionaries[index]) { searchTranslations(query, translations) } },
+        )
 
         val idsByDictionary = ranked.groupBy({ it.dictionaryIndex }, { it.id }).entries.toList()
         val terms = idsByDictionary.mapParallel { (index, ids) ->

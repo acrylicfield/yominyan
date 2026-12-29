@@ -182,6 +182,73 @@ describe('lookup to Russian', () => {
         assert.deepEqual(page.texts('mark'), ['Čítať', 'čítať']);
     });
 
+    describe('translations that the search in definitions puts first', () => {
+        /** Looks the text up and returns the translations of each search in definitions. */
+        async function getPassedTranslations(dictionaries, text) {
+            const page = openPage(dictionaries);
+            const {reverseSearch} = page.native;
+            const passed = [];
+            page.native.reverseSearch = (request) => {
+                passed.push(JSON.parse(request).translations);
+                return reverseSearch(request);
+            };
+            await page.lookup(text);
+            return passed;
+        }
+        const slovak = (word, ...definitions) => ({...SLOVAK_RUSSIAN, terms: [term(word, definitions)]});
+
+        it('are those of the headword entries, in their order, without stress marks', async () => {
+            const dictionaries = [
+                {...RUSSIAN_SLOVAK, terms: [term('большой', [senses('veľký')])]},
+                slovak('veľký', senses('(rozmer) большо́й, вели́кий', 'большо́й; чёрный (a, b)')),
+                {...SK_FORMS, terms: [formOf('veľká', 'veľký', ['fem'])]},
+            ];
+
+            assert.deepEqual(await getPassedTranslations(dictionaries, 'veľká'), [['большой', 'великий', 'чёрный']]);
+            assert.deepEqual(await getPassedTranslations(dictionaries, 'velka'), [['большой', 'великий', 'чёрный']]);
+        });
+
+        it('leave out examples, idioms, notes, tags and text in the language of the headword', async () => {
+            const definition = {type: 'structured-content', content: [
+                {tag: 'div', data: {content: 'tags'}, content: 'кн.'},
+                {tag: 'ol', lang: 'ru', content: {tag: 'li', content: [
+                    {tag: 'span', lang: 'sk', content: 'kniha'},
+                    ' кни́га',
+                    {tag: 'details', content: [{tag: 'summary', content: '1 example'}, 'приме́р']},
+                    {tag: 'div', data: {content: 'example-sentence'}, content: 'предложе́ние'},
+                ]}},
+            ]};
+
+            assert.deepEqual(await getPassedTranslations([RUSSIAN_SLOVAK, slovak('kniha', definition)], 'kniha'), [['книга']]);
+        });
+
+        it('include both words of a pair and both spellings of a word with an optional part', async () => {
+            const definition = '(niesť) (по)нести́ (что), покупа́ть/купи́ть, слу́шай(те)';
+
+            assert.deepEqual(
+                await getPassedTranslations([RUSSIAN_SLOVAK, slovak('niesť', definition)], 'niesť'),
+                [['нести', 'понести', 'покупать', 'купить', 'слушай', 'слушайте']],
+            );
+        });
+
+        it('follow the order of the page when words of two languages match', async () => {
+            const english = {title: 'en-ru', revision: '1', sourceLanguage: 'en', targetLanguage: 'ru', terms: [term('pat', ['хлопок'])]};
+
+            assert.deepEqual(await getPassedTranslations([english, slovak('pat', 'пат'), RUSSIAN_SLOVAK], 'pat'), [['хлопок', 'пат']]);
+        });
+
+        it('include those of similar words that were found after an exact match in definitions', async () => {
+            const russian = {...RUSSIAN_SLOVAK, terms: [term('читать', [senses('citat')])]};
+            const dictionaries = [russian, {...slovak('čítať', 'чита́ть'), hasUnaccentedKeys: false}];
+
+            assert.deepEqual(await getPassedTranslations(dictionaries, 'citat'), [[], ['читать']]);
+        });
+
+        it('are none when no headword matches', async () => {
+            assert.deepEqual(await getPassedTranslations([RUSSIAN_SLOVAK], 'kniha'), [[]]);
+        });
+    });
+
     it('unfolds a section when it holds the only matches', async () => {
         const examples = {type: 'structured-content', content: {tag: 'details', content: [{tag: 'summary', content: '1 example'}, 'zaujímavá kniha']}};
         const page = openPage([{...RUSSIAN_SLOVAK, terms: [term('интересный', [examples])]}]);

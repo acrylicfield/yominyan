@@ -66,6 +66,9 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
     /** An entry whose definitions contain a searched form. The shorter they are, the better the match. */
     class DefinitionMatch(val id: Long, val length: Long)
 
+    /** An entry whose headword is the translation at [index] of a list. */
+    class TranslationMatch(val index: Int, val match: DefinitionMatch)
+
     /**
      * A full-text query for definitions.
      *
@@ -185,20 +188,37 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
         return sorted.zip(lengths) { match, length -> DefinitionMatch(match.id, length) }.take(limit)
     }
 
+    /**
+     * Finds all entries whose definitions match a query and whose headword is one of [translations].
+     *
+     * @param translations where each stands in a list, by the word without stress marks
+     */
+    fun searchTranslations(query: DefinitionQuery, translations: Map<String, Int>): List<TranslationMatch> = select(
+        """
+        SELECT t.id, t.text_length, t.expression
+        FROM (SELECT rowid FROM glossary_fts WHERE glossary_fts MATCH ?1) found
+        CROSS JOIN terms t $textLengthIndex ON t.id = found.rowid
+        """,
+        textFor(query),
+    ) { row ->
+        val index = translations[row.getText(2).replace(STRESS_MARK, "")]
+        index?.let { TranslationMatch(it, DefinitionMatch(row.getLong(0), row.getLong(1))) }
+    }.filterNotNull()
+
     private fun textFor(query: DefinitionQuery): String = query.wholeEquivalents?.takeIf { hasWholeEquivalents } ?: query.text
 
     /** Selects [columns] of the entries `t` that match the full-text query ?1, at most ?2 of them. */
-    private fun selectMatches(columns: String): String {
-        // the index holds these columns, so the search need not read the entries with their definitions
-        val index = if (hasWholeEquivalents) "INDEXED BY terms_text_length" else ""
-        return """
-            SELECT $columns
-            FROM (SELECT rowid FROM glossary_fts WHERE glossary_fts MATCH ?1 LIMIT ${Config.MAX_RANKED_MATCHES}) found
-            CROSS JOIN terms t $index ON t.id = found.rowid
-            ORDER BY t.text_length, t.id
-            LIMIT ?2
-            """
-    }
+    private fun selectMatches(columns: String): String =
+        """
+        SELECT $columns
+        FROM (SELECT rowid FROM glossary_fts WHERE glossary_fts MATCH ?1 LIMIT ${Config.MAX_RANKED_MATCHES}) found
+        CROSS JOIN terms t $textLengthIndex ON t.id = found.rowid
+        ORDER BY t.text_length, t.id
+        LIMIT ?2
+        """
+
+    /** Makes a query read ids, lengths and headwords from the index, and not the entries with their definitions. */
+    private val textLengthIndex get() = if (hasWholeEquivalents) "INDEXED BY terms_text_length" else ""
 
     @Synchronized
     override fun close() {
@@ -212,6 +232,8 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
         if (isClosed) emptyList() else connection.query(sql, *arguments, map = map)
 
     companion object {
+        private const val STRESS_MARK = "\u0301"
+
         private const val TERM_COLUMNS =
             "t.id, t.expression, t.reading, t.definition_tags, t.term_tags, t.rules, t.score, t.sequence, t.glossary"
 

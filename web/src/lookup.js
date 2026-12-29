@@ -5,6 +5,7 @@ import {createTermEntry, DictionaryDatabase, FixedTerms} from './dictionary-data
 import {fold} from './highlight.js';
 import {detectLanguages, getEastAsianRest, isLatin, isSingleCharacter, LANGUAGES, REVERSE_DIRECTIONS} from './languages.js';
 import {guessWords} from './misreadings.js';
+import {getTranslations} from './translations.js';
 
 /** Longer selections are cut; Yomitan scans from the start of the text anyway. */
 const MAX_TEXT_LENGTH = 100;
@@ -107,14 +108,14 @@ export class Lookup {
         const romanizedKeys = new Set(romanized.map(({entry}) => getHeadwordKey(entry)));
         const written = await this._findWithAccents(query, languages, accentedWords);
         const headwords = [...romanized, ...written.filter(({entry}) => !romanizedKeys.has(getHeadwordKey(entry)))];
+        // before the search in definitions, which follows the order of the headwords
+        if (new Set(headwords.map(({language}) => language)).size > 1) { sortHeadwords(headwords); }
         const inDefinitions = await this._findInDefinitions(query, TRANSLATION_LANGUAGES, definitionDictionaries, headwords, accentedWords.get(query));
         const results = {headwords, ...inDefinitions};
 
         // a text that only lacks accents, or that spells out a word, such as "nǐ hǎo", was not misread
         const guessesWords = this._findsSimilarWords && accentedWords.size === 0 && romanized.length === 0 && !this._isReading(query);
         const similarWords = guessesWords ? await this._addSimilarWords(query, languages, definitionDictionaries, results) : [];
-        const isMerged = similarWords.length > 0 || new Set(headwords.map(({language}) => language)).size > 1;
-        if (isMerged) { sortHeadwords(headwords); }
 
         const showsCharacters = headwords.length === 0 || isSingleCharacter(query);
         const characters = showsCharacters ? await this._findCharacters(query, languages) : [];
@@ -152,10 +153,18 @@ export class Lookup {
         }
 
         const bestCost = similarHeadwords[0]?.cost ?? Infinity;
-        if (inDefinitions !== null && inDefinitions.cost <= bestCost + SIMILAR_COST_RANGE) {
+        const usesDefinitions = inDefinitions !== null && inDefinitions.cost <= bestCost + SIMILAR_COST_RANGE;
+        if (similarWords.size > 0 || usesDefinitions) { sortHeadwords(results.headwords); }
+
+        if (usesDefinitions) {
             Object.assign(results, await this._findInDefinitions(inDefinitions.word, languages, definitionDictionaries, results.headwords));
             const isShown = [...similarWords].some((word) => fold(word) === inDefinitions.word);
             if (!isShown) { similarWords.add(inDefinitions.word); }
+        } else if (hasExactDefinitions && similarWords.size > 0) {
+            // the added headwords have translations that the first search did not know
+            results.definitionMatches = await this._searchDefinitions(
+                results.searchedForms, TRANSLATION_LANGUAGES, definitionDictionaries, results.headwords,
+            );
         }
         return [...similarWords];
     }
@@ -363,18 +372,30 @@ export class Lookup {
     }
 
     /**
-     * Searches inside definitions for the text and its base forms, leaving out the entries that
-     * `headwords` shows.
+     * Searches inside definitions for the text and its base forms.
      *
+     * @param {Result[]} headwords see `_searchDefinitions`
      * @param {string[]} [accentedWords] see `_getSearchedForms`
-     * @returns {Promise<Pick<LookupResults, 'searchedForms'|'definitionMatches'>>} best match first
+     * @returns {Promise<Pick<LookupResults, 'searchedForms'|'definitionMatches'>>}
      */
     async _findInDefinitions(text, languages, dictionaries, headwords, accentedWords = []) {
         const searchedForms = dictionaries.length > 0 ? await this._getSearchedForms(text, languages, accentedWords) : [];
         if (searchedForms.length === 0) { return {searchedForms, definitionMatches: []}; }
+        return {searchedForms, definitionMatches: await this._searchDefinitions(searchedForms, languages, dictionaries, headwords)};
+    }
 
+    /**
+     * Searches inside definitions, leaving out the entries that `headwords` shows. Entries for the
+     * translations in `headwords` come first.
+     *
+     * @param {string[]} searchedForms
+     * @param {Result[]} headwords in the order in which the page shows them
+     * @returns {Promise<Result[]>} best match first
+     */
+    async _searchDefinitions(searchedForms, languages, dictionaries, headwords) {
         const rows = this._bridge.query('reverseSearch', {
             forms: searchedForms,
+            translations: getTranslations(headwords),
             articles: languages.flatMap(({articles = []}) => articles),
             dictionaries: dictionaries.map(({title}) => title),
             limit: MAX_DEFINITION_MATCHES,
@@ -382,8 +403,7 @@ export class Lookup {
 
         const shown = new Set(headwords.flatMap(({entry}) => entry.definitions.map(({id}) => id)));
         const newRows = rows.filter(({id}) => !shown.has(id));
-        const definitionMatches = await this._createRankedResults(newRows, searchedForms[0]);
-        return {searchedForms, definitionMatches};
+        return this._createRankedResults(newRows, searchedForms[0]);
     }
 
     /**
