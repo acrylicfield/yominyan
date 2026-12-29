@@ -63,13 +63,13 @@ Some dictionaries contain audio references. Ignore them without crashing; word a
 
 ### 2.1 Vendoring Yomitan
 - Add `yomidevs/yomitan` as a git submodule at `third_party/yomitan`, pinned to a specific commit.
-- `web/` contains a small npm project (esbuild) with entry `web/src/main.js`. It imports from the submodule:
+- `web/` contains a small pnpm project (esbuild) with entry `web/src/main.js`. It imports from the submodule:
   - `ext/js/language/translator.js` and the modules it pulls in (`languages.js`, `language-transformer.js`, `multi-language-transformer.js`, `text-processors.js`, …)
   - `ext/js/display/display-generator.js`, `structured-content-generator.js`, `pronunciation-generator.js`
   - `ext/js/dom/html-template-collection.js`
   - `ext/templates-display.html`
   - `ext/css/display.css`, `structured-content.css`, `material.css`, plus whatever else the popup look needs
-- The build outputs `app/src/main/assets/web/` (`index.html`, `bundle.js`, css). Wire it into Gradle (`preBuild` depends on `npm run build`). Also commit a script, `scripts/sync-yomitan.sh`, that bumps the submodule and rebuilds.
+- The build outputs `app/src/main/assets/web/` (`index.html`, `bundle.js`, css). Wire it into Gradle (`preBuild` depends on `pnpm build`). Also commit a script, `scripts/sync-yomitan.sh`, that bumps the submodule and rebuilds.
 - Stub or shim anything that touches `chrome.*`, extension messaging, Anki or the media loader:
   - `DisplayContentManager` becomes a no-op that renders an image placeholder.
   - Verify that nothing calls extension APIs at import time.

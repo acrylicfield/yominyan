@@ -41,7 +41,7 @@ Yominyan has no Anki export, profiles or custom audio sources, and does not show
 
 ## Development
 
-You need JDK 17, the Android SDK with platform `android-37.1` and build tools `36.0.0`, Node.js with pnpm and npm, and uv.
+You need JDK 17, the Android SDK with platform `android-37.1` and build tools `36.0.0`, Node.js with pnpm, and uv.
 Point Gradle at the SDK with `ANDROID_HOME`, or with `sdk.dir` in `local.properties`.
 
 ```bash

@@ -11,9 +11,9 @@ version="${1:-$(git -C "$YOMITAN" tag --sort=-creatordate | head -n 1)}"
 git -C "$YOMITAN" checkout --quiet --detach "$version"
 
 cd "$ROOT/web"
-npm ci
-npm run build
-npm test
+pnpm install --frozen-lockfile
+pnpm build
+pnpm test
 
 echo "Yomitan is at $version ($(git -C "$YOMITAN" rev-parse --short HEAD))."
 echo "Try a lookup in the app, then commit third_party/yomitan."

@@ -14,7 +14,7 @@ keystore.properties
 .vscode/
 *.iml
 
-# web bundle: built from web/ and third_party/yomitan by `npm run build`
+# web bundle: built from web/ and third_party/yomitan by `pnpm --dir web build`
 node_modules/
 app/src/main/assets/web/
 

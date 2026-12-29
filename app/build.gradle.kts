@@ -190,16 +190,14 @@ abstract class BuildWebBundle @Inject constructor(private val exec: ExecOperatio
 
     @TaskAction
     fun build() {
-        // npm writes this copy of the lock file after an install
-        val installed = webDirectory.file("node_modules/.package-lock.json").get().asFile
-        if (!installed.exists() || installed.lastModified() < lockFile.get().asFile.lastModified()) npm("ci")
-        npm("run", "build")
+        pnpm("install", "--frozen-lockfile")
+        pnpm("build")
     }
 
-    private fun npm(vararg arguments: String) {
+    private fun pnpm(vararg arguments: String) {
         exec.exec {
             workingDir = webDirectory.get().asFile
-            commandLine("npm", *arguments)
+            commandLine("pnpm", *arguments)
         }
     }
 }
@@ -213,7 +211,7 @@ val buildWebBundle = tasks.register<BuildWebBundle>("buildWebBundle") {
     description = "Bundles web/ and Yomitan's lookup and rendering code into the app's assets."
     webDirectory.set(rootProject.layout.projectDirectory.dir("web"))
     sources.from(rootProject.fileTree("web") { include("src/**", "index.html", "build.js", "package.json") }, yomitanSources)
-    lockFile.set(rootProject.file("web/package-lock.json"))
+    lockFile.set(rootProject.file("web/pnpm-lock.yaml"))
     output.set(layout.projectDirectory.dir("src/main/assets/web"))
 }
 

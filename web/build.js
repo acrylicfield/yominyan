@@ -1,5 +1,5 @@
 // Bundles the results page into the app's assets: Yomitan's lookup and rendering code from the
-// submodule, plus the glue in src/. Run it with `npm run build`; Gradle does so before each build.
+// submodule, plus the glue in src/. Run it with `pnpm build`; Gradle does so before each build.
 import {build, context} from 'esbuild';
 import {cp, mkdir, readFile, rm} from 'node:fs/promises';
 import {basename, dirname, join} from 'node:path';
