@@ -11,6 +11,7 @@ import io.github.kraxen72.yominyan.settings.Settings
 import io.github.kraxen72.yominyan.settings.SettingsStore
 import io.github.kraxen72.yominyan.settings.SettingsTransfer
 import io.github.kraxen72.yominyan.settings.ThemeMode
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
@@ -31,6 +32,8 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.LinkedBlockingQueue
+import kotlin.coroutines.CoroutineContext
 
 /** A clock that moves one second forward each time it is read. */
 private class TickingClock : Clock() {
@@ -38,6 +41,15 @@ private class TickingClock : Clock() {
     override fun instant(): Instant = now.also { now = now.plusSeconds(1) }
     override fun getZone(): ZoneId = ZoneOffset.UTC
     override fun withZone(zone: ZoneId): Clock = this
+}
+
+/** Holds its tasks back until a test runs them. */
+private class HeldDispatcher : CoroutineDispatcher() {
+    private val tasks = LinkedBlockingQueue<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) = tasks.put(block)
+
+    fun awaitNext(): Runnable = tasks.take()
 }
 
 /** The history, the settings and their transfer, on real files. */
@@ -96,6 +108,20 @@ class StoresTest {
 
         assertEquals(listOf("word 5", "word 4", "word 3"), afterAdding)
         assertEquals(listOf("word 5"), queries())
+    }
+
+    @Test
+    fun `history keeps a new entry when its first load ends later`() = runBlocking {
+        val held = HeldDispatcher()
+        val loading = History(database, settings, CoroutineScope(held), TickingClock())
+        held.awaitNext().run() // starts the first load, which finds no entries
+
+        // the load continues in the next task, after it has read the database
+        val endLoad = held.awaitNext()
+        loading.add("книга")
+        endLoad.run()
+
+        assertEquals(listOf("книга"), loading.entries.filterNotNull().first().map { it.query })
     }
 
     @Test

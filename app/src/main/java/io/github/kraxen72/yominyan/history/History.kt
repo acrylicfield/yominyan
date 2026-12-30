@@ -71,11 +71,10 @@ class History(
         reload()
     }
 
-    private suspend fun reload() {
-        current.value = database.access { connection ->
-            connection.query("SELECT query, last_used_at FROM history ORDER BY last_used_at DESC, id DESC") {
-                HistoryEntry(it.getText(0), Instant.ofEpochMilli(it.getLong(1)))
-            }
+    private suspend fun reload() = database.access { connection ->
+        // set before the next caller gets the database, so an older list never replaces a newer one
+        current.value = connection.query("SELECT query, last_used_at FROM history ORDER BY last_used_at DESC, id DESC") {
+            HistoryEntry(it.getText(0), Instant.ofEpochMilli(it.getLong(1)))
         }
     }
 

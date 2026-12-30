@@ -160,10 +160,9 @@ class DictionaryRepository(
         reload()
     }
 
-    private suspend fun reload(): List<Dictionary> {
-        val loaded = database.access { it.readDictionaries() }
-        current.value = loaded
-        return loaded
+    private suspend fun reload(): List<Dictionary> = database.access { connection ->
+        // set before the next caller gets the database, so an older list never replaces a newer one
+        connection.readDictionaries().also { current.value = it }
     }
 
     private fun SQLiteConnection.readDictionaries(): List<Dictionary> = query(

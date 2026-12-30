@@ -1,4 +1,4 @@
-// Adjusts an entry's layout after it is on the page; both functions measure, so they need it laid out.
+// Adjusts an entry's layout after it is on the page, because fitting headwords and inflections measures them.
 
 /**
  * Shrinks each headword that is wider than its entry until it fits on one line. Measures everything
