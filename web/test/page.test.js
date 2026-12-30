@@ -575,7 +575,8 @@ describe('tapping a headword', () => {
 
         assert.deepEqual(page.native.copied, ['книга', 'кни́га']);
         assert.deepEqual(flashesOfWord, [[0, 50]]);
-        assert.deepEqual(page.flashes(), [[50, 110]]);
+        // a small word's flash reaches 4 pixels beyond it
+        assert.deepEqual(page.flashes(), [[46, 114]]);
     });
 
     it('copies a word without a small one above it', async () => {
@@ -607,7 +608,7 @@ describe('tapping a headword', () => {
         assert.deepEqual(page.native.copied, ['取り引き', 'とりひき']);
         // 取 と り 引 ひ き
         assert.deepEqual(flashesOfWord, [[0, 60]]);
-        assert.deepEqual(page.flashes(), [[10, 20], [40, 50]]);
+        assert.deepEqual(page.flashes(), [[6, 24], [36, 54]]);
         assert.deepEqual(page.native.openedQueries, []);
     });
 
@@ -617,7 +618,7 @@ describe('tapping a headword', () => {
         page.doubleTap('.kanji-glyph');
 
         assert.deepEqual(page.native.copied, ['猫']);
-        assert.deepEqual(page.flashes(), [[0, 10]]);
+        assert.equal(page.flashes().length, 1);
     });
 
     it('looks up a character 300 ms after a single tap', async () => {

@@ -162,6 +162,20 @@ body {
 .kanji-glyph {
     width: fit-content;
 }
+/* does not spread the letters of the shorter text, so the flash fits around them */
+.headword-term > ruby {
+    ruby-align: center;
+}
+/* headword-taps.js measures the texts of this copy */
+.headword-copy {
+    position: absolute;
+    top: 0;
+    width: max-content;
+    visibility: hidden;
+}
+.headword-text-box {
+    display: inline-block;
+}
 /* lets the flash lie behind the word, but in front of the page */
 .headword-term-outer,
 .kanji-glyph-container {

@@ -1,3 +1,6 @@
+/** How far the flash of a small text reaches beyond it, so its round corners don't cut off letters. */
+const SMALL_FLASH_PADDING = 4;
+
 /** How long a second tap on a word may take to count as a double tap, in milliseconds. */
 const DOUBLE_TAP_TIME = 300;
 
@@ -64,17 +67,15 @@ function findWord(target) {
 function getText({term, isReading}) {
     // the page shows a Japanese reading only above the kanji, but Yomitan adds all of it, hidden
     if (isReading) { return term.closest('.headword').querySelector('.headword-reading').textContent; }
-    return getLargeTextNodes(term).map(({data}) => data).join('');
+    return getTextNodes(term, false).map(({data}) => data).join('');
 }
 
 /** Lights up the word's background, which then fades out (page.css). */
-function flash({term, isReading}) {
+function flash(word) {
     for (const previous of document.querySelectorAll('.copy-flash')) { previous.remove(); }
 
-    const readings = [...term.querySelectorAll('rt')].map(({firstChild}) => [firstChild]);
-    const areas = (isReading ? readings : [getLargeTextNodes(term)]).map(measure);
-
-    const container = term.parentElement;
+    const areas = getFlashAreas(word);
+    const container = word.term.parentElement;
     const origin = container.getBoundingClientRect();
     container.append(...areas.map(({left, top, right, bottom}) => {
         const area = document.createElement('div');
@@ -88,25 +89,72 @@ function flash({term, isReading}) {
     }));
 }
 
-/** The text of the word itself, without the small readings above it. */
-function getLargeTextNodes(term) {
+/** The areas to light up: one for a large word, one for each part of a small one. */
+function getFlashAreas({term, isReading}) {
+    // its text is taller than its line, and would reach over the tags below
+    if (term.matches('.kanji-glyph')) { return [term.getBoundingClientRect()]; }
+
+    const texts = measureTexts(term, isReading);
+    if (isReading) {
+        return texts.map(({left, right, ...area}) => ({...area, left: left - SMALL_FLASH_PADDING, right: right + SMALL_FLASH_PADDING}));
+    }
+    return [{
+        left: Math.min(...texts.map(({left}) => left)),
+        top: Math.min(...texts.map(({top}) => top)),
+        right: Math.max(...texts.map(({right}) => right)),
+        bottom: Math.max(...texts.map(({bottom}) => bottom)),
+    }];
+}
+
+/**
+ * Measures where the texts of a headword are. The browser counts the space beside the shorter one of
+ * a large and a small text as part of it, unless the text has a box of its own. Such boxes would
+ * move the texts up or down, so only a hidden copy of the headword gets them.
+ */
+function measureTexts(term, isReading) {
+    const container = term.parentElement;
+    const copy = term.cloneNode(true);
+    copy.classList.add('headword-copy');
+    copy.style.left = `${term.getBoundingClientRect().left - container.getBoundingClientRect().left}px`;
+    boxTexts(copy);
+    container.append(copy);
+
+    const copiedTexts = getTextNodes(copy, isReading);
+    const areas = getTextNodes(term, isReading).map((text, i) => {
+        const {top, bottom} = getTextRect(text);
+        const {left, right} = getTextRect(copiedTexts[i]);
+        return {left, top, right, bottom};
+    });
+    copy.remove();
+    return areas;
+}
+
+/** Puts each large and each small text of the headword into a box as wide as its letters. */
+function boxTexts(term) {
+    for (const reading of term.querySelectorAll('rt')) {
+        const largeText = [...reading.parentElement.childNodes].filter((node) => node !== reading);
+        reading.before(createTextBox(largeText));
+        reading.append(createTextBox(reading.childNodes));
+    }
+}
+
+function createTextBox(nodes) {
+    const box = document.createElement('span');
+    box.className = 'headword-text-box';
+    box.append(...nodes);
+    return box;
+}
+
+/** The texts of the small readings, or those of the large word below them. */
+function getTextNodes(term, isReading) {
     const walker = document.createTreeWalker(term, NodeFilter.SHOW_TEXT);
     const nodes = [];
     while (walker.nextNode()) { nodes.push(walker.currentNode); }
-    return nodes.filter((node) => node.parentElement.closest('rt') === null);
+    return nodes.filter((node) => (node.parentElement.closest('rt') !== null) === isReading);
 }
 
-/** The area that the texts cover together. Their elements can be wider than the texts. */
-function measure(textNodes) {
-    const rects = textNodes.map((node) => {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        return range.getBoundingClientRect();
-    });
-    return {
-        left: Math.min(...rects.map((rect) => rect.left)),
-        top: Math.min(...rects.map((rect) => rect.top)),
-        right: Math.max(...rects.map((rect) => rect.right)),
-        bottom: Math.max(...rects.map((rect) => rect.bottom)),
-    };
+function getTextRect(text) {
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    return range.getBoundingClientRect();
 }
