@@ -9,11 +9,15 @@ import android.webkit.WebView
 import androidx.core.view.NestedScrollingChildHelper
 import androidx.core.view.ViewCompat
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * A WebView inside a bottom sheet: dragging the page moves the sheet first while it can still
  * open further, and again when the page is at its top. Elsewhere, no parent takes part and it
  * scrolls like any WebView.
+ *
+ * A gesture keeps its first direction: one that starts sideways, such as a swipe over the
+ * inflections, never moves the sheet.
  */
 @SuppressLint("ViewConstructor")
 class ResultsWebView(context: Context) : WebView(context) {
@@ -23,11 +27,12 @@ class ResultsWebView(context: Context) : WebView(context) {
     private val maxFlingVelocity = ViewConfiguration.get(context).scaledMaximumFlingVelocity.toFloat()
 
     private var velocity: VelocityTracker? = null
+    private var startX = 0f
     private var startY = 0f
     private var lastY = 0f
 
-    /** the finger has moved far enough to be scrolling */
-    private var scrolling = false
+    /** the gesture's first direction; null until the finger has moved far enough to be scrolling */
+    private var direction: ScrollDirection? = null
 
     /** the sheet has taken part of this gesture */
     private var movedParent = false
@@ -40,9 +45,9 @@ class ResultsWebView(context: Context) : WebView(context) {
         val y = event.rawY
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                startX = event.rawX
                 startY = y
-                lastY = y
-                scrolling = false
+                direction = null
                 movedParent = false
                 velocity = VelocityTracker.obtain()
                 // the sheet would otherwise take over every drag, and the page would never scroll
@@ -51,11 +56,11 @@ class ResultsWebView(context: Context) : WebView(context) {
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (!scrolling && abs(y - startY) > touchSlop) {
-                    scrolling = true
+                if (direction == null) {
+                    direction = findDirection(event.rawX - startX, y - startY)
                     lastY = y
                 }
-                if (scrolling && event.pointerCount == 1) {
+                if (direction == ScrollDirection.Vertical && event.pointerCount == 1) {
                     val distance = (lastY - y).toInt()
                     lastY -= distance
                     trackVelocity(event)
@@ -77,6 +82,12 @@ class ResultsWebView(context: Context) : WebView(context) {
             }
         }
         return super.onTouchEvent(event)
+    }
+
+    private fun findDirection(distanceX: Float, distanceY: Float): ScrollDirection? = when {
+        hypot(distanceX, distanceY) <= touchSlop -> null
+        abs(distanceX) > abs(distanceY) -> ScrollDirection.Sideways
+        else -> ScrollDirection.Vertical
     }
 
     /**
@@ -116,4 +127,6 @@ class ResultsWebView(context: Context) : WebView(context) {
         velocity = null
         nestedScroll.stopNestedScroll(ViewCompat.TYPE_TOUCH)
     }
+
+    private enum class ScrollDirection { Vertical, Sideways }
 }
