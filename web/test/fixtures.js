@@ -196,6 +196,8 @@ export class FakeNativeBridge {
 
     getEnabledDictionaries() { return JSON.stringify(this.dictionaries.map(({title, sourceLanguage, targetLanguage}) => ({title, sourceLanguage, targetLanguage}))); }
 
+    getDictionariesWithTermMeta() { return JSON.stringify(this.dictionaries.filter(({termMeta = []}) => termMeta.length > 0).map(({title}) => title)); }
+
     openQuery(query) { this.openedQueries.push(query); }
 
     openDictionaries() { ++this.openedDictionaries; }

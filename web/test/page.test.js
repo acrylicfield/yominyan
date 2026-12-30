@@ -300,6 +300,19 @@ describe('lookup from Japanese, Chinese and Korean', () => {
         assert.equal(page.document.querySelector('.pronunciation-downstep-notation-number')?.textContent, '1');
     });
 
+    it('shows the pitch accent of a dictionary that was imported again with pitches', async () => {
+        const page = openPage([{...JAPANESE_ENGLISH, termMeta: []}]);
+        await page.lookup('猫');
+        const before = page.document.querySelector('.pronunciation-downstep-notation-number');
+
+        page.native.dictionaries = [JAPANESE_ENGLISH];
+        page.window.yominyan.refresh();
+        await page.lookup('猫');
+
+        assert.equal(before, null);
+        assert.equal(page.document.querySelector('.pronunciation-downstep-notation-number')?.textContent, '1');
+    });
+
     it('finds a Japanese word by an English definition, without the syllable the text starts with', async () => {
         const page = openPage([JAPANESE_ENGLISH]);
         await page.lookup('university');

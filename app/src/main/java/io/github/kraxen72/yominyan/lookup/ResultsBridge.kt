@@ -66,6 +66,9 @@ class ResultsBridge(private val queries: DictionaryQueries, private val page: Pa
     fun getEnabledDictionaries(): String = queries.getEnabledDictionaries()
 
     @JavascriptInterface
+    fun getDictionariesWithTermMeta(): String = queries.getDictionariesWithTermMeta()
+
+    @JavascriptInterface
     fun getSettings(): String = page.settingsJson()
 
     @JavascriptInterface

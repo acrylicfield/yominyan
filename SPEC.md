@@ -83,7 +83,7 @@ Some dictionaries contain audio references. Ignore them without crashing; word a
   - Results must match the shapes in Yomitan's `dictionary-database.js` / `types/ext/dictionary-database.d.ts`, including the `index` field that maps results back to input terms.
   - Only the `exact` match type is required. Implement `prefix` only if it's cheap.
 - Other bridge calls:
-  - `getSettings()`, `getEnabledDictionaries()`, `getCustomCss()`
+  - `getSettings()`, `getEnabledDictionaries()`, `getDictionariesWithTermMeta()`, `getCustomCss()`
   - `reverseSearch(query, langs)` (§4.3)
   - `findAccentedHeadwords(terms, dictionaries)`: the Slovak headwords that equal a term without their accents (§4.2), for all dictionaries at once
   - `openInApp(query)`, `onResults()`, `log(msg)`

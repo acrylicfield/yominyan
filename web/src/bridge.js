@@ -13,6 +13,8 @@ export class Bridge {
         this._requestCount = 0;
         /** the answer to `getDictionaryInfo`, which is long and which every lookup needs */
         this._dictionaryInfo = null;
+        /** the answer to `getDictionariesWithTermMeta` */
+        this._dictionariesWithTermMeta = null;
     }
 
     /**
@@ -41,9 +43,21 @@ export class Bridge {
         return this._dictionaryInfo;
     }
 
+    /**
+     * The enabled dictionaries that have frequencies, pitches or pronunciations. Most have none, and
+     * every query costs time, also one that finds nothing.
+     *
+     * @returns {Set<string>} their titles
+     */
+    getDictionariesWithTermMeta() {
+        this._dictionariesWithTermMeta ??= new Set(JSON.parse(this._native.getDictionariesWithTermMeta()));
+        return this._dictionariesWithTermMeta;
+    }
+
     /** Asks the app for the dictionaries again from now on, because they changed. */
     refresh() {
         this._dictionaryInfo = null;
+        this._dictionariesWithTermMeta = null;
     }
 
     /**

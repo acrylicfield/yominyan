@@ -110,6 +110,15 @@ class DictionaryQueriesTest {
     }
 
     @Test
+    fun `names the enabled dictionaries that have frequencies or pronunciations`() = runBlocking {
+        import(DictionaryZip.russianSlovak(), DictionaryZip.russianEnglish())
+        assertEquals("""["Test ru-sk"]""", queries.getDictionariesWithTermMeta())
+
+        repository.setEnabled(repository.load().first().id, false)
+        assertEquals("[]", queries.getDictionariesWithTermMeta())
+    }
+
+    @Test
     fun `returns kanji and their frequencies, only from dictionaries that have some`() {
         import(DictionaryZip.russianSlovak(), DictionaryZip.japaneseEnglish())
         val request = """{"terms":["食","猫"],"dictionaries":["Test ru-sk","Test ja-en"]}"""

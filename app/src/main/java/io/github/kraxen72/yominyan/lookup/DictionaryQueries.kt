@@ -83,8 +83,7 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     fun findTermMetaBulk(request: String): String {
         val search = json.decodeFromString<TermsRequest>(request)
         val termsJson = search.terms.toJsonArray()
-        val dictionaries = select(search.dictionaries).filter { repository.readFile(it.id, DictionaryFile::hasTermMeta) == true }
-        val found = readEach(dictionaries) { findTermMeta(termsJson) }
+        val found = readEach(select(search.dictionaries)) { findTermMeta(termsJson) }
         return rows {
             for ((dictionary, matches) in found) {
                 for (match in matches) addMeta(dictionary, "term", match)
@@ -232,6 +231,10 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
             put("targetLanguage", dictionary.targetLanguage)
         }
     }.toString()
+
+    /** The titles of the enabled dictionaries in which [findTermMetaBulk] can find anything. */
+    fun getDictionariesWithTermMeta(): String =
+        all().filter { it.enabled && repository.readFile(it.id, DictionaryFile::hasTermMeta) == true }.map(Dictionary::title).toJsonArray()
 
     // waits when the page asks before the list is loaded, which happens right after the app starts
     private fun all(): List<Dictionary> = repository.dictionaries.value ?: runBlocking { repository.load() }

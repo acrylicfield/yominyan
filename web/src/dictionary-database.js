@@ -50,7 +50,8 @@ export class DictionaryDatabase {
      * @returns {Promise<import('dictionary-database').TermMeta[]>}
      */
     async findTermMetaBulk(terms, dictionaries) {
-        return this._query('findTermMetaBulk', {terms, dictionaries: [...dictionaries.keys()]});
+        const withMeta = this._bridge.getDictionariesWithTermMeta();
+        return this._query('findTermMetaBulk', {terms, dictionaries: [...dictionaries.keys()].filter((title) => withMeta.has(title))});
     }
 
     /**
