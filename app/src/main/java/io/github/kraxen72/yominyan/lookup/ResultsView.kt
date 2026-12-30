@@ -3,6 +3,7 @@ package io.github.kraxen72.yominyan.lookup
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +62,8 @@ fun ResultsView(
         onDispose { page.detach(container) }
     }
 
-    val appearance = ResultsPage.Appearance(settings.theme.isDark(), background.toArgb())
+    val primary = MaterialTheme.colorScheme.primary
+    val appearance = ResultsPage.Appearance(settings.theme.isDark(), background.toArgb(), primary.toArgb())
     LaunchedEffect(page, request, appearance, resumed) {
         if (!page.isIn(container)) return@LaunchedEffect
         page.setAppearance(appearance)

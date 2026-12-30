@@ -3,6 +3,8 @@ package io.github.kraxen72.yominyan.lookup
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.MutableContextWrapper
@@ -15,6 +17,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
+import io.github.kraxen72.yominyan.R
 import io.github.kraxen72.yominyan.audio.HttpRequest
 import io.github.kraxen72.yominyan.audio.Speech
 import io.github.kraxen72.yominyan.audio.SpeechRequest
@@ -56,7 +60,7 @@ class ResultsPage(
     }
 
     /** Theme of the screen around the page. */
-    data class Appearance(val dark: Boolean, val backgroundColor: Int)
+    data class Appearance(val dark: Boolean, val backgroundColor: Int, val primaryColor: Int)
 
     private val application = context.applicationContext
     private val queries = DictionaryQueries(dictionaries)
@@ -74,8 +78,11 @@ class ResultsPage(
     /** whether [lookupAhead] started [request] and no screen has asked for it yet */
     private var isAhead = false
 
+    /** the message about the last copied word */
+    private var copiedToast: Toast? = null
+
     @Volatile
-    private var appearance = Appearance(dark = false, backgroundColor = Color.WHITE)
+    private var appearance = Appearance(dark = false, backgroundColor = Color.WHITE, primaryColor = Color.BLACK)
 
     init {
         createWebView()
@@ -225,17 +232,31 @@ class ResultsPage(
         })
     }
 
+    /** Copies the [text] to the clipboard and says so. */
+    private fun copy(text: String) {
+        val clip = ClipData.newPlainText(application.getString(R.string.app_name), text)
+        application.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+
+        // Android would show the messages of several copies one after another
+        copiedToast?.cancel()
+        copiedToast = Toast.makeText(application, application.getString(R.string.search_copied, text), Toast.LENGTH_SHORT)
+            .also(Toast::show)
+    }
+
     /** Runs on the WebView's thread; moves to the main thread for everything but plain reads. */
     private inner class BridgePage : ResultsBridge.Page {
 
         override fun settingsJson(): String = buildJsonObject {
-            val (dark, backgroundColor) = appearance
+            val (dark, backgroundColor, primaryColor) = appearance
             put("theme", if (dark) "dark" else "light")
-            put("backgroundColor", "#%06x".format(backgroundColor and 0xFFFFFF))
+            put("backgroundColor", toCssColor(backgroundColor))
+            put("primaryColor", toCssColor(primaryColor))
             put("fontSize", loadedSettings().fontSize)
             put("findsSimilarWords", loadedSettings().findSimilarWords)
             put("inflectionRows", loadedSettings().inflectionRows)
         }.toString()
+
+        private fun toCssColor(color: Int): String = "#%06x".format(color and 0xFFFFFF)
 
         override fun customCss(): String = loadedSettings().customCss
 
@@ -256,6 +277,10 @@ class ResultsPage(
 
         override fun onOpenDictionaries() {
             mainScope.launch { host?.onOpenDictionaries() }
+        }
+
+        override fun onCopy(text: String) {
+            mainScope.launch { copy(text) }
         }
 
         override fun onFetch(id: Int, request: String) = answer(id) {

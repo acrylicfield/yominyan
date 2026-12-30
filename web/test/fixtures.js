@@ -130,10 +130,11 @@ export const KOREAN_ENGLISH = {
 export class FakeNativeBridge {
     constructor(dictionaries) {
         this.dictionaries = dictionaries;
-        this.settings = {theme: 'light', backgroundColor: '#fafafa', fontSize: 16, findsSimilarWords: true};
+        this.settings = {theme: 'light', backgroundColor: '#fafafa', primaryColor: '#8b4a61', fontSize: 16, findsSimilarWords: true};
         this.customCss = '';
         this.calls = [];
         this.openedQueries = [];
+        this.copied = [];
         this.openedDictionaries = 0;
         this.resultReports = 0;
         this.errors = [];
@@ -199,6 +200,8 @@ export class FakeNativeBridge {
     getDictionariesWithTermMeta() { return JSON.stringify(this.dictionaries.filter(({termMeta = []}) => termMeta.length > 0).map(({title}) => title)); }
 
     openQuery(query) { this.openedQueries.push(query); }
+
+    copy(text) { this.copied.push(text); }
 
     openDictionaries() { ++this.openedDictionaries; }
 

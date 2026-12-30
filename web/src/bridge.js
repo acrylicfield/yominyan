@@ -28,7 +28,7 @@ export class Bridge {
         return JSON.parse(this._native[method](JSON.stringify(request)));
     }
 
-    /** @returns {{theme: 'light'|'dark', backgroundColor: string, fontSize: number, findsSimilarWords: boolean}} */
+    /** @returns {{theme: 'light'|'dark', backgroundColor: string, primaryColor: string, fontSize: number, findsSimilarWords: boolean, inflectionRows: boolean}} */
     getSettings() {
         return JSON.parse(this._native.getSettings());
     }
@@ -81,6 +81,15 @@ export class Bridge {
      */
     openQuery(query) {
         this._native.openQuery(query);
+    }
+
+    /**
+     * Copies the text to the clipboard and says so.
+     *
+     * @param {string} text
+     */
+    copy(text) {
+        this._native.copy(text);
     }
 
     /** Opens the list of dictionaries in the app. */

@@ -86,7 +86,7 @@ Some dictionaries contain audio references. Ignore them without crashing; word a
   - `getSettings()`, `getEnabledDictionaries()`, `getDictionariesWithTermMeta()`, `getCustomCss()`
   - `reverseSearch(query, langs)` (§4.3)
   - `findAccentedHeadwords(terms, dictionaries)`: the Slovak headwords that equal a term without their accents (§4.2), for all dictionaries at once
-  - `openInApp(query)`, `onResults()`, `log(msg)`
+  - `openInApp(query)`, `copy(text)`, `onResults()`, `log(msg)`
 
 ### 2.3 Performance targets (Galaxy A55)
 - **Tap "Yominyan" in the selection menu → results visible:** ≤ 500 ms warm, ≤ 1.2 s cold.
@@ -177,6 +177,9 @@ Show a short "No results" message and the editable query.
 
 ### 4.5 Word audio
 Each entry has Yomitan's speaker button. It plays the first recording that Yomitan's `AudioDownloader` finds in its default sources for the language. Without a recording or a connection, the phone's text-to-speech reads the word.
+
+### 4.6 Copying a headword
+Double-tapping a headword copies it: the large word as written, the small word above it with its stress mark, or the full reading of a Japanese word. The copied word flashes in the theme's `primary` color, and a `Toast` names it. A single tap on a Chinese character looks it up after 300 ms, once it cannot become a double tap.
 
 ---
 

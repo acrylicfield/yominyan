@@ -153,6 +153,39 @@ body {
     white-space: nowrap;
 }
 
+/* double-tapping a word copies it, and must not zoom */
+.headword-term,
+.kanji-glyph {
+    touch-action: manipulation;
+}
+/* otherwise a double tap anywhere beside the character would copy it */
+.kanji-glyph {
+    width: fit-content;
+}
+/* lets the flash lie behind the word, but in front of the page */
+.headword-term-outer,
+.kanji-glyph-container {
+    isolation: isolate;
+}
+/* headword-taps.js puts it behind the word that was copied */
+.copy-flash {
+    position: absolute;
+    z-index: -1;
+    border-radius: 6px;
+    background-color: var(--primary-color);
+    pointer-events: none;
+    animation: copy-flash 0.5s ease-out forwards;
+}
+@keyframes copy-flash {
+    0%,
+    20% {
+        opacity: 0.38;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
 #similar-words {
     margin: 0;
     padding: 0.6em var(--entry-horizontal-padding) 0.2em;

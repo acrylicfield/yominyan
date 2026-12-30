@@ -4,6 +4,7 @@ import {DisplayNotification} from 'yomitan/js/display/display-notification.js';
 import {WordAudio} from './audio.js';
 import {ContentManager} from './content-manager.js';
 import {arrangeInflectionRows, fitHeadwords} from './entry-layout.js';
+import {HeadwordTaps} from './headword-taps.js';
 import {highlight} from './highlight.js';
 
 /** Before Chromium 120, CSS nesting skips rules whose selector starts with an element name. */
@@ -19,6 +20,7 @@ export class ResultsPage {
         this._bridge = bridge;
         this._generator = new DisplayGenerator(new ContentManager((query) => bridge.openQuery(query)), null);
         this._audio = new WordAudio(bridge);
+        this._headwordTaps = new HeadwordTaps((text) => bridge.copy(text), (character) => bridge.openQuery(character));
         this._notification = null;
         this._dictionaryInfo = [];
         this._inflectionRows = false;
@@ -65,13 +67,14 @@ export class ResultsPage {
         this.refreshAppearance();
     }
 
-    /** Applies the theme and background color of the screen around the page, and the font size. */
+    /** Applies the theme and colors of the screen around the page, and the font size. */
     refreshAppearance() {
-        const {theme, backgroundColor, fontSize, inflectionRows} = this._bridge.getSettings();
+        const {theme, backgroundColor, primaryColor, fontSize, inflectionRows} = this._bridge.getSettings();
         this._inflectionRows = inflectionRows;
         const {dataset, style} = document.documentElement;
         dataset.theme = theme;
         style.setProperty('--background-color', backgroundColor);
+        style.setProperty('--primary-color', primaryColor);
         // Yomitan's styles scale everything else with it
         style.fontSize = `${fontSize}px`;
     }
@@ -143,6 +146,7 @@ export class ResultsPage {
 
     _clear() {
         this._notification.close();
+        this._headwordTaps.cancel();
         this._nearScreen.disconnect();
         for (const id of ['dictionary-entries', 'definition-matches']) { getElement(id).replaceChildren(); }
         window.scrollTo(0, 0);
@@ -165,9 +169,6 @@ export class ResultsPage {
         // entries of single characters have no such button
         const playButton = node.querySelector('.actions [data-action=play-audio]');
         playButton?.addEventListener('click', () => { void this._playAudio(playButton, entry.headwords[0], language); });
-        for (const character of node.querySelectorAll('.headword-kanji-link')) {
-            character.addEventListener('click', () => { this._bridge.openQuery(character.textContent); });
-        }
         return node;
     }
 

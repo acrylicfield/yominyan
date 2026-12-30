@@ -514,14 +514,178 @@ describe('lookup from Japanese, Chinese and Korean', () => {
         assert.deepEqual(page.texts('.kanji-glyph'), ['食', '猫']);
         assert.equal(page.document.getElementById('no-results').hidden, true);
     });
+});
 
-    it('looks up a character of a headword when it is tapped', async () => {
-        const page = openPage(EAST_ASIAN_DICTIONARIES);
-        await page.lookup('食べる');
+describe('tapping a headword', () => {
+    /** A page whose clock only moves with `advance`, and where a text's place on the screen is known. */
+    async function openTapPage(dictionaries, text) {
+        const page = openPage(dictionaries);
+        await page.lookup(text);
 
-        page.document.querySelector('.headword-kanji-link').click();
+        const {window, document} = page;
+        let now = 0;
+        const timers = new Map();
+        window.setTimeout = (callback, delay) => {
+            const id = timers.size + 1;
+            timers.set(id, {callback, time: now + delay});
+            return id;
+        };
+        window.clearTimeout = (id) => { if (timers.has(id)) { timers.get(id).time = Infinity; } };
 
+        // jsdom has no layout: every letter is 10 pixels wide, in the order of the document
+        window.Range.prototype.getBoundingClientRect = function() {
+            const before = document.createRange();
+            before.setStart(this.startContainer.parentElement.closest('.headword-term, .kanji-glyph'), 0);
+            before.setEnd(this.startContainer, 0);
+            const left = before.toString().length * 10;
+            return {left, right: left + this.toString().length * 10, top: 0, bottom: 20};
+        };
+
+        return {
+            ...page,
+            advance(milliseconds) {
+                now += milliseconds;
+                for (const timer of timers.values()) {
+                    if (timer.time > now) { continue; }
+                    timer.time = Infinity;
+                    timer.callback();
+                }
+            },
+            tap: (selector) => { document.querySelector(selector).click(); },
+            doubleTap(selector) {
+                document.querySelector(selector).click();
+                document.querySelector(selector).click();
+            },
+            /** from where to where each part of the flash reaches */
+            flashes: () => [...document.querySelectorAll('.copy-flash')].map(({style}) => {
+                const left = Number.parseFloat(style.left);
+                return [left, left + Number.parseFloat(style.width)];
+            }),
+        };
+    }
+
+    const EAST_ASIAN_DICTIONARIES = [JAPANESE_ENGLISH, KANJI_ENGLISH, CHINESE_ENGLISH];
+
+    it('copies the large word as written, and the small one with its stress mark', async () => {
+        const page = await openTapPage([RUSSIAN_SLOVAK], 'книга');
+
+        page.doubleTap('.headword-term ruby');
+        const flashesOfWord = page.flashes();
+        page.doubleTap('.headword-term rt');
+
+        assert.deepEqual(page.native.copied, ['книга', 'кни́га']);
+        assert.deepEqual(flashesOfWord, [[0, 50]]);
+        assert.deepEqual(page.flashes(), [[50, 110]]);
+    });
+
+    it('copies a word without a small one above it', async () => {
+        const page = await openTapPage([SLOVAK_RUSSIAN], 'kniha');
+
+        page.doubleTap('.headword-term');
+
+        assert.deepEqual(page.native.copied, ['kniha']);
+    });
+
+    it('copies words that were found in definitions', async () => {
+        const page = await openTapPage([RUSSIAN_SLOVAK], 'kniha');
+
+        page.doubleTap('#definition-matches .headword-term ruby');
+        page.doubleTap('#definition-matches .headword-term rt');
+
+        assert.deepEqual(page.native.copied, ['книга', 'кни́га']);
+    });
+
+    it('copies the whole Japanese word, or its full reading, when one part is double-tapped', async () => {
+        const word = {...JAPANESE_ENGLISH, terms: [term('取り引き', ['trade'], {reading: 'とりひき'})]};
+        const page = await openTapPage([word], '取り引き');
+
+        page.doubleTap('.headword-kanji-link');
+        const flashesOfWord = page.flashes();
+        page.doubleTap('.headword-term rt');
+        page.advance(1000);
+
+        assert.deepEqual(page.native.copied, ['取り引き', 'とりひき']);
+        // 取 と り 引 ひ き
+        assert.deepEqual(flashesOfWord, [[0, 60]]);
+        assert.deepEqual(page.flashes(), [[10, 20], [40, 50]]);
+        assert.deepEqual(page.native.openedQueries, []);
+    });
+
+    it('copies the large character of a kanji entry', async () => {
+        const page = await openTapPage([KANJI_ENGLISH], '猫');
+
+        page.doubleTap('.kanji-glyph');
+
+        assert.deepEqual(page.native.copied, ['猫']);
+        assert.deepEqual(page.flashes(), [[0, 10]]);
+    });
+
+    it('looks up a character 300 ms after a single tap', async () => {
+        const page = await openTapPage(EAST_ASIAN_DICTIONARIES, '食べる');
+
+        page.tap('.headword-kanji-link');
+        page.advance(299);
+        const queriesBefore = [...page.native.openedQueries];
+        page.advance(1);
+
+        assert.deepEqual(queriesBefore, []);
         assert.deepEqual(page.native.openedQueries, ['食']);
+        assert.deepEqual(page.native.copied, []);
+    });
+
+    it('copies nothing when the second tap is late or on the other word', async () => {
+        const page = await openTapPage([RUSSIAN_SLOVAK], 'книга');
+
+        page.tap('.headword-term ruby');
+        page.advance(300);
+        page.tap('.headword-term ruby');
+        page.tap('.headword-term rt');
+
+        assert.deepEqual(page.native.copied, []);
+    });
+
+    it('forgets the tapped character when something else is tapped or shown before its lookup', async () => {
+        const page = await openTapPage(EAST_ASIAN_DICTIONARIES, '食べる');
+
+        page.tap('.headword-kanji-link');
+        page.tap('.gloss-content');
+        page.advance(300);
+        page.tap('.headword-kanji-link');
+        const isShown = page.lookup('猫');
+        while (page.headwords('dictionary-entries')[0] !== '猫') { await new Promise((resolve) => { setImmediate(resolve); }); }
+        page.advance(300);
+        await isShown;
+
+        assert.deepEqual(page.native.openedQueries, []);
+    });
+
+    it('starts the flash again for a second copy, and removes it when it has faded', async () => {
+        const page = await openTapPage([RUSSIAN_SLOVAK], 'книга');
+
+        page.doubleTap('.headword-term ruby');
+        const first = page.document.querySelector('.copy-flash');
+        page.doubleTap('.headword-term ruby');
+        const second = page.document.querySelector('.copy-flash');
+        const flashCount = page.flashes().length;
+        second.dispatchEvent(new page.window.Event('animationend'));
+
+        assert.deepEqual(page.native.copied, ['книга', 'книга']);
+        assert.notEqual(second, first);
+        assert.equal(flashCount, 1);
+        assert.deepEqual(page.flashes(), []);
+    });
+
+    it('keeps a double click from selecting the word, and only there', async () => {
+        const page = await openTapPage([RUSSIAN_SLOVAK], 'книга');
+        const press = (selector, detail) => {
+            const event = new page.window.MouseEvent('mousedown', {bubbles: true, cancelable: true, detail});
+            page.document.querySelector(selector).dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+
+        assert.equal(press('.headword-term ruby', 2), true);
+        assert.equal(press('.headword-term ruby', 1), false);
+        assert.equal(press('.gloss-content', 2), false);
     });
 });
 
@@ -983,13 +1147,14 @@ describe('page', () => {
         await page.lookup('книга');
 
         page.native.dictionaries = [WIKTIONARY_RU_EN];
-        page.native.settings = {theme: 'dark', backgroundColor: '#101010'};
+        page.native.settings = {theme: 'dark', backgroundColor: '#101010', primaryColor: '#ffb0ca'};
         page.window.yominyan.refresh();
         await page.lookup('книга');
 
         assert.deepEqual(page.texts('.definition-tag-list .tag[data-category=dictionary]'), ['wty-ru-en']);
         assert.equal(page.document.documentElement.dataset.theme, 'dark');
         assert.equal(page.document.documentElement.style.getPropertyValue('--background-color'), '#101010');
+        assert.equal(page.document.documentElement.style.getPropertyValue('--primary-color'), '#ffb0ca');
     });
 
     it('looks up the target when a link inside an entry is tapped', async () => {

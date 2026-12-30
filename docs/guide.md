@@ -71,6 +71,7 @@ A Chinese character with several readings, such as 行 (xíng or háng), only pl
 
 ## Popup and results
 
+- **Copy a word:** double-tap the headword of an entry. The small word above it copies too, with its stress mark or as a reading.
 - **Popup at the top of the screen:** choose **Settings › Popup › Floating card**.
 - **Long lists of inflections:** turn on **Settings › Results › Compact inflections** to keep them in at most two rows. Swipe the rows sideways to see the rest.
 - **Tags:** tap a tag to see what it means.

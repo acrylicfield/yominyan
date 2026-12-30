@@ -18,6 +18,7 @@ class ResultsBridge(private val queries: DictionaryQueries, private val page: Pa
         fun onResults()
         fun onOpenQuery(query: String)
         fun onOpenDictionaries()
+        fun onCopy(text: String)
 
         /** Sends the [request]; the page gets the answer under the [id]. */
         fun onFetch(id: Int, request: String)
@@ -79,6 +80,9 @@ class ResultsBridge(private val queries: DictionaryQueries, private val page: Pa
 
     @JavascriptInterface
     fun openDictionaries() = page.onOpenDictionaries()
+
+    @JavascriptInterface
+    fun copy(text: String) = page.onCopy(text)
 
     @JavascriptInterface
     fun onResults() = page.onResults()
