@@ -12,8 +12,9 @@ import io.github.kraxen72.yominyan.dictionary.GlossaryText.Companion.joinWords
  * Entries that translate the text both ways come first: their headword is one of [translations], and
  * a form is a whole equivalent in their definitions. They follow the order of [translations].
  *
- * Other matches are ranked by how they match, in the order of [queries]; equal ones by
- * the text before its base forms, then shorter definitions, then dictionary priority.
+ * Other matches are ranked by how they match, in the order of [wholeEquivalentQueries] and then
+ * [partialMatchQueries]; equal ones by the text before its base forms, then shorter definitions, then
+ * dictionary priority.
  *
  * @param forms the searched text first, then its base forms
  * @param translations what the text means, best first, without stress marks
@@ -26,6 +27,9 @@ class ReverseSearch(forms: List<String>, private val translations: List<String>,
     class Match(val dictionaryIndex: Int, val id: Long)
 
     private class FormQuery(val query: DefinitionQuery, val isBaseForm: Boolean)
+
+    /** What one dictionary found: the entries of translations, and for each rank and form the whole equivalents. */
+    private class WholeMatches(val translations: List<TranslationMatch>, val byRank: List<List<List<DictionaryFile.DefinitionMatch>>>)
 
     private class Candidate(val dictionaryIndex: Int, val isBaseForm: Boolean, val match: DictionaryFile.DefinitionMatch)
 
@@ -42,54 +46,80 @@ class ReverseSearch(forms: List<String>, private val translations: List<String>,
         search: (dictionaryIndex: Int, query: DefinitionQuery, limit: Int) -> List<DictionaryFile.DefinitionMatch>,
         searchTranslations: (dictionaryIndex: Int, query: DefinitionQuery, translations: Map<String, Int>) -> List<TranslationMatch>,
     ): List<Match> {
+        if (searchable.isEmpty()) return emptyList()
+
+        val dictionaries = (0 until dictionaryCount).toList()
+        val searchRank = { dictionary: Int, formQueries: List<FormQuery> -> formQueries.map { search(dictionary, it.query, limit) } }
+
+        // nearly every lookup needs these, so each dictionary answers them in one go
+        val wholeQueries = wholeEquivalentQueries.map(::createFormQueries)
+        val wholeMatches = dictionaries.mapParallel { dictionary ->
+            WholeMatches(
+                translations = findTranslations(dictionary, searchTranslations),
+                byRank = wholeQueries.map { searchRank(dictionary, it) },
+            )
+        }
+
         val found = LinkedHashMap<Pair<Int, Long>, Match>()
-        for (match in findTranslations(dictionaryCount, searchTranslations)) found[match.dictionaryIndex to match.id] = match
+        fun add(matches: List<Match>) {
+            for (match in matches) found.putIfAbsent(match.dictionaryIndex to match.id, match)
+        }
 
-        for (rank in queries) {
-            val formQueries = searchable.mapIndexedNotNull { formIndex, form -> rank(form)?.let { FormQuery(it, isBaseForm = formIndex > 0) } }
-            if (formQueries.isEmpty()) continue
+        add(sortTranslations(wholeMatches.map { it.translations }))
+        for ((rank, formQueries) in wholeQueries.withIndex()) {
+            add(sortCandidates(formQueries, wholeMatches.map { it.byRank[rank] }))
+        }
 
-            val matches = (0 until dictionaryCount).toList().mapParallel { dictionary ->
-                formQueries.map { search(dictionary, it.query, limit) }
-            }
-
-            // by form first, which decides the order of equal candidates
-            val candidates = formQueries.flatMapIndexed { queryIndex, formQuery ->
-                matches.flatMapIndexed { dictionary, found ->
-                    found[queryIndex].map { Candidate(dictionary, formQuery.isBaseForm, it) }
-                }
-            }
-            val sorted = candidates.sortedWith(compareBy({ it.isBaseForm }, { it.match.length }, { it.dictionaryIndex }))
-            for (candidate in sorted) {
-                found.putIfAbsent(candidate.dictionaryIndex to candidate.match.id, Match(candidate.dictionaryIndex, candidate.match.id))
-            }
+        for (createQuery in partialMatchQueries) {
             // later queries only find worse matches
             if (found.size >= limit) break
+
+            val formQueries = createFormQueries(createQuery)
+            if (formQueries.isEmpty()) continue
+            add(sortCandidates(formQueries, dictionaries.mapParallel { searchRank(it, formQueries) }))
         }
         return found.values.take(limit)
     }
 
-    private fun findTranslations(
-        dictionaryCount: Int,
-        search: (dictionaryIndex: Int, query: DefinitionQuery, translations: Map<String, Int>) -> List<TranslationMatch>,
-    ): List<Match> {
-        if (searchable.isEmpty() || translations.isEmpty()) return emptyList()
+    private fun createFormQueries(createQuery: (form: String) -> DefinitionQuery?): List<FormQuery> =
+        searchable.mapIndexedNotNull { index, form -> createQuery(form)?.let { FormQuery(it, isBaseForm = index > 0) } }
 
-        val query = wholeEquivalent(listOf("leading", "others"), searchable)
-        val positions = translations.withIndex().associate { (index, translation) -> translation to index }
-        val matches = (0 until dictionaryCount).toList().mapParallel { dictionary ->
-            search(dictionary, query, positions).map { dictionary to it }
+    /** @param matches what each dictionary found for each of [formQueries] */
+    private fun sortCandidates(formQueries: List<FormQuery>, matches: List<List<List<DictionaryFile.DefinitionMatch>>>): List<Match> {
+        // by form first, which decides the order of equal candidates
+        val candidates = formQueries.flatMapIndexed { queryIndex, formQuery ->
+            matches.flatMapIndexed { dictionary, found ->
+                found[queryIndex].map { Candidate(dictionary, formQuery.isBaseForm, it) }
+            }
         }
-        return matches.flatten()
-            .sortedWith(compareBy({ (_, found) -> found.index }, { (_, found) -> found.match.length }, { (dictionary, _) -> dictionary }))
-            .map { (dictionary, found) -> Match(dictionary, found.match.id) }
+        return candidates
+            .sortedWith(compareBy({ it.isBaseForm }, { it.match.length }, { it.dictionaryIndex }))
+            .map { Match(it.dictionaryIndex, it.match.id) }
     }
 
-    /** One full-text query per rank, best first; null when a rank does not apply to a form. */
-    private val queries: List<(form: String) -> DefinitionQuery?> = listOf(
-        // the form is a whole equivalent
+    private fun findTranslations(
+        dictionary: Int,
+        search: (dictionaryIndex: Int, query: DefinitionQuery, translations: Map<String, Int>) -> List<TranslationMatch>,
+    ): List<TranslationMatch> =
+        if (translations.isEmpty()) emptyList() else search(dictionary, translationQuery, translationPositions)
+
+    /** @param matches what each dictionary found */
+    private fun sortTranslations(matches: List<List<TranslationMatch>>): List<Match> =
+        matches.flatMapIndexed { dictionary, found -> found.map { dictionary to it } }
+            .sortedWith(compareBy({ (_, found) -> found.index }, { (_, found) -> found.match.length }, { (dictionary, _) -> dictionary }))
+            .map { (dictionary, found) -> Match(dictionary, found.match.id) }
+
+    private val translationQuery by lazy { wholeEquivalent(listOf("leading", "others"), searchable) }
+    private val translationPositions = translations.withIndex().associate { (index, translation) -> translation to index }
+
+    /** One full-text query per rank for entries that have the form as a whole equivalent, best first. */
+    private val wholeEquivalentQueries: List<(form: String) -> DefinitionQuery> = listOf(
         { form -> wholeEquivalent(listOf("leading"), listOf(form)) },
         { form -> wholeEquivalent(listOf("others"), listOf(form)) },
+    )
+
+    /** The ranks below those, best first; null when a rank does not apply to a form. */
+    private val partialMatchQueries: List<(form: String) -> DefinitionQuery?> = listOf(
         // the form is part of an equivalent
         { form -> DefinitionQuery("leading : ${phrase(form)}") },
         { form -> DefinitionQuery("others : ${phrase(form)}") },

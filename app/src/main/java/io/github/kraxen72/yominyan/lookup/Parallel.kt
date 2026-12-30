@@ -13,5 +13,9 @@ import kotlinx.coroutines.runBlocking
  */
 internal fun <T, R> List<T>.mapParallel(transform: (T) -> R): List<R> {
     if (size < 2) return map(transform)
-    return runBlocking(Dispatchers.IO) { map { item -> async { transform(item) } }.awaitAll() }
+    return runBlocking {
+        val others = drop(1).map { item -> async(Dispatchers.IO) { transform(item) } }
+        // this thread has to wait anyway, so it takes one item itself
+        listOf(transform(first())) + others.awaitAll()
+    }
 }
