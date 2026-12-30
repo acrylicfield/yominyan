@@ -35,8 +35,14 @@ export class ResultsPage {
             for (const entry of entries) { this._nearScreen.unobserve(entry); }
             this._layOut(entries);
         }, {rootMargin: '100% 0px'});
-        // results looked up before the page is on the screen are laid out once it has a size
+        // results looked up before the page is on the screen are laid out once it has a width
+        let pageWidth = document.documentElement.clientWidth;
         window.addEventListener('resize', () => {
+            const newWidth = document.documentElement.clientWidth;
+            // the keyboard only changes the height, which no layout depends on
+            if (newWidth === pageWidth) { return; }
+            pageWidth = newWidth;
+
             this._nearScreen.disconnect();
             for (const entry of document.querySelectorAll('.entry')) { this._nearScreen.observe(entry); }
         });
@@ -174,8 +180,7 @@ export class ResultsPage {
 
     _layOut(entries) {
         fitHeadwords(entries);
-        if (!this._inflectionRows) { return; }
-        for (const entry of entries) { arrangeInflectionRows(entry); }
+        if (this._inflectionRows) { arrangeInflectionRows(entries); }
     }
 
     _notify(content) {

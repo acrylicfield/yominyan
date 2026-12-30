@@ -72,7 +72,7 @@ A Chinese character with several readings, such as 行 (xíng or háng), only pl
 ## Popup and results
 
 - **Popup at the top of the screen:** choose **Settings › Popup › Floating card**.
-- **Long lists of inflections:** turn on **Settings › Results › Compact inflections** to fit them into two rows that scroll sideways.
+- **Long lists of inflections:** turn on **Settings › Results › Compact inflections** to keep them in at most two rows. Swipe the rows sideways to see the rest.
 - **Tags:** tap a tag to see what it means.
 - **Custom CSS:** Yomitan's selectors work, because the results use its page.
 

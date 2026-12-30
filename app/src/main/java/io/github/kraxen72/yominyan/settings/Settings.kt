@@ -26,8 +26,8 @@ enum class PopupMode { BottomSheet, FloatingCard }
  * The user's settings. Dictionary order and state are in the dictionary list.
  *
  * @property findSimilarWords whether a lookup without an exact match shows words that look alike
- * @property inflectionRows whether a long list of inflections ("genitive singular") becomes two rows that
- *   scroll sideways
+ * @property inflectionRows whether inflections ("genitive singular") are in at most two rows that scroll
+ *   sideways
  */
 @Serializable
 data class Settings(

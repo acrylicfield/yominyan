@@ -1,37 +1,56 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {JSDOM} from 'jsdom';
-import {arrangeInflectionRows, findBalancedSplit, fitHeadwords} from '../src/entry-layout.js';
+import {arrangeInflectionRows, assignRows, fitHeadwords} from '../src/entry-layout.js';
 
-test('splits chips into two rows of similar width', () => {
-    // 100 + 40 | 60 + 80 is the closest pair of sums: 140 against 140
-    assert.equal(findBalancedSplit([100, 40, 60, 80]), 2);
+test('fills the first row, then the second, and does not go back to a gap', () => {
+    // 100 + 10 + 100 fits into 220 and 150 does not; the last 10 would still fit the first row's gap
+    assert.deepEqual(assignRows([100, 100, 150, 10], 10, 220), [0, 0, 1, 1]);
 });
 
-test('keeps at least one chip in each row', () => {
-    assert.equal(findBalancedSplit([500, 10, 10]), 1);
-    assert.equal(findBalancedSplit([10, 10, 500]), 2);
+test('continues the shorter row with each chip that is left over', () => {
+    // the rows are 200 and 180 wide when the chips stop fitting, then 200 and 290, then 310 and 290
+    assert.deepEqual(assignRows([200, 180, 100, 100, 10], 10, 200), [0, 1, 1, 0, 1]);
+});
+
+test('gives a chip wider than the screen a row of its own while a row is empty', () => {
+    assert.deepEqual(assignRows([500, 50, 50], 10, 200), [0, 1, 1]);
+    assert.deepEqual(assignRows([50, 500, 50], 10, 200), [0, 1, 0]);
 });
 
 /** jsdom has no layout, so every size is given here. */
-function createEntry(html, {chipLines = [], headwordWidth = 0}) {
-    const {window} = new JSDOM(`<style>.headword-term { font-size: 30px; }</style><div class="entry">${html}</div>`);
+function createEntry(html, {headwordWidth = 0} = {}) {
+    const style = '.headword-term { font-size: 30px; } .inflection-rule-chains { column-gap: 10px; }';
+    const {window} = new JSDOM(`<style>${style}</style><div class="entry">${html}</div>`);
     Object.assign(globalThis, {document: window.document, getComputedStyle: window.getComputedStyle});
 
     const entry = window.document.querySelector('.entry');
-    Object.defineProperty(entry, 'clientWidth', {value: 300});
-    for (const [i, chip] of [...entry.querySelectorAll('.inflection-rule-chain')].entries()) {
-        Object.defineProperty(chip, 'offsetTop', {value: chipLines[i] * 20});
-        chip.getClientRects = () => [{}];
-        chip.getBoundingClientRect = () => ({width: 100});
-    }
+    setWidth(entry, 300);
     for (const term of entry.querySelectorAll('.headword-term')) {
         term.getBoundingClientRect = () => ({width: headwordWidth});
     }
     return entry;
 }
 
-const CHIPS = `<ul class="inflection-rule-chains">${['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `<li class="inflection-rule-chain">${name}</li>`).join('')}</ul>`;
+function setWidth(entry, width) {
+    Object.defineProperty(entry, 'clientWidth', {value: width, configurable: true});
+    entry.ownerDocument.defaultView.HTMLDivElement.prototype.getBoundingClientRect = () => ({width});
+}
+
+/** An entry with one chip of 100 pixels for each name; a chip without a name is hidden, as in Yomitan. */
+function createEntryWithChips(names) {
+    const chips = names.map((name) => `<li class="inflection-rule-chain">${name}</li>`).join('');
+    const entry = createEntry(`<ul class="inflection-rule-chains">${chips}</ul>`);
+    for (const chip of entry.querySelectorAll('.inflection-rule-chain')) {
+        chip.getClientRects = () => (chip.textContent === '' ? [] : [{}]);
+        chip.getBoundingClientRect = () => ({width: 100});
+    }
+    return entry;
+}
+
+function getRows(entry) {
+    return [...entry.querySelectorAll('.inflection-rows .inflection-rule-chains')].map((row) => row.textContent);
+}
 
 test('shrinks a headword that would run into the audio button', () => {
     const entry = createEntry('<div class="actions"></div><span class="headword-term">w</span>', {headwordWidth: 300});
@@ -41,19 +60,53 @@ test('shrinks a headword that would run into the audio button', () => {
     assert.equal(entry.querySelector('.headword-term').style.fontSize, '25px');
 });
 
-test('moves chips that need more than two lines into two rows, in order', () => {
-    const entry = createEntry(CHIPS, {chipLines: [0, 0, 1, 1, 2, 2]});
-    arrangeInflectionRows(entry);
+test('rebuilds the rows from the original order when the width changes', () => {
+    const entry = createEntryWithChips(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    arrangeInflectionRows([entry]);
+    assert.deepEqual(getRows(entry), ['abeg', 'cdf']);
 
-    const rows = [...entry.querySelectorAll('.inflection-rows .inflection-rule-chains')];
-    assert.deepEqual(rows.map((row) => row.textContent), ['abc', 'def']);
+    setWidth(entry, 450);
+    arrangeInflectionRows([entry]);
+    assert.deepEqual(getRows(entry), ['abcd', 'efg']);
+
+    setWidth(entry, 300);
+    arrangeInflectionRows([entry]);
+    assert.deepEqual(getRows(entry), ['abeg', 'cdf']);
 });
 
-test('leaves chips that fit on two lines', () => {
-    const entry = createEntry(CHIPS, {chipLines: [0, 0, 0, 1, 1, 1]});
-    arrangeInflectionRows(entry);
+test('leaves an entry without inflections as it is', () => {
+    const entry = createEntryWithChips(['']);
+    const html = entry.innerHTML;
+    arrangeInflectionRows([entry]);
 
-    assert.equal(entry.querySelector('.inflection-rows'), null);
+    assert.equal(entry.innerHTML, html);
+});
+
+test('fades only the ends that have more chips beyond them', () => {
+    const entry = createEntryWithChips(['a', 'b', 'c', 'd', 'e', 'f']);
+    let scrollWidth = 320;
+    const {prototype} = entry.ownerDocument.defaultView.HTMLDivElement;
+    Object.defineProperty(prototype, 'scrollWidth', {get: () => scrollWidth});
+    Object.defineProperty(prototype, 'clientWidth', {value: 220});
+    arrangeInflectionRows([entry]);
+
+    const scroller = entry.querySelector('.inflection-rows-scroll');
+    const getFades = () => [...entry.querySelectorAll('.inflection-fade')].map((fade) => Number(fade.style.opacity));
+    const scrollTo = (position) => {
+        scroller.scrollLeft = position;
+        scroller.dispatchEvent(new entry.ownerDocument.defaultView.Event('scroll'));
+    };
+    assert.deepEqual(getFades(), [0, 1]);
+    scrollTo(16);
+    assert.deepEqual(getFades(), [0.5, 1]);
+    scrollTo(50);
+    assert.deepEqual(getFades(), [1, 1]);
+    scrollTo(99.6);
+    assert.deepEqual(getFades(), [1, 0]);
+
+    scrollWidth = 220;
+    scrollTo(0);
+    assert.deepEqual(getFades(), [0, 0]);
 });
 
 test('shrinks only a headword wider than the entry', () => {
