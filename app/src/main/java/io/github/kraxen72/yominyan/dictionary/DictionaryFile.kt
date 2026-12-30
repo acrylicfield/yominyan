@@ -24,6 +24,9 @@ class DictionaryFile private constructor(private val connection: SQLiteConnectio
     /** Files from before Yominyan 0.5 have no keys of headwords without their accents. */
     private val hasUnaccentedKeys = hasColumn("terms", "unaccented")
 
+    /** Whether [findTermMeta] can find anything; most dictionaries have neither frequencies nor pronunciations. */
+    val hasTermMeta = connection.query("SELECT 1 FROM term_meta LIMIT 1") { true }.isNotEmpty()
+
     private fun hasColumn(table: String, column: String): Boolean =
         connection.query("SELECT 1 FROM pragma_table_info(?) WHERE name = ?", table, column) { true }.isNotEmpty()
 

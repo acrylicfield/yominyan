@@ -83,7 +83,8 @@ class DictionaryQueries(private val repository: DictionaryRepository) {
     fun findTermMetaBulk(request: String): String {
         val search = json.decodeFromString<TermsRequest>(request)
         val termsJson = search.terms.toJsonArray()
-        val found = readEach(select(search.dictionaries)) { findTermMeta(termsJson) }
+        val dictionaries = select(search.dictionaries).filter { repository.readFile(it.id, DictionaryFile::hasTermMeta) == true }
+        val found = readEach(dictionaries) { findTermMeta(termsJson) }
         return rows {
             for ((dictionary, matches) in found) {
                 for (match in matches) addMeta(dictionary, "term", match)
