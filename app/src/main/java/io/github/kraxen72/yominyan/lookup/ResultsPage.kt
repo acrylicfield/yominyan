@@ -78,8 +78,8 @@ class ResultsPage(
     /** whether [lookupAhead] started [request] and no screen has asked for it yet */
     private var isAhead = false
 
-    /** the message about the last copied word */
-    private var copiedToast: Toast? = null
+    /** the last copied text, and the message about it */
+    private var copied: Pair<String, Toast>? = null
 
     @Volatile
     private var appearance = Appearance(dark = false, backgroundColor = Color.WHITE, primaryColor = Color.BLACK)
@@ -237,10 +237,12 @@ class ResultsPage(
         val clip = ClipData.newPlainText(application.getString(R.string.app_name), text)
         application.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
 
-        // Android would show the messages of several copies one after another
-        copiedToast?.cancel()
-        copiedToast = Toast.makeText(application, application.getString(R.string.search_copied, text), Toast.LENGTH_SHORT)
-            .also(Toast::show)
+        // copying the same word again keeps its message; a new message would otherwise wait for the last one to end
+        if (copied?.first != text) {
+            copied?.second?.cancel()
+            copied = text to Toast.makeText(application, application.getString(R.string.search_copied, text), Toast.LENGTH_SHORT)
+        }
+        copied?.second?.show()
     }
 
     /** Runs on the WebView's thread; moves to the main thread for everything but plain reads. */

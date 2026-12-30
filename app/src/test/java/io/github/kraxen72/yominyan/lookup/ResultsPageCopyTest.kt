@@ -9,6 +9,8 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.kraxen72.yominyan.yominyan
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -50,6 +52,17 @@ class ResultsPageCopyTest {
         assertEquals("наступа́ющий", clipboard.primaryClip?.getItemAt(0)?.text.toString())
         assertEquals("Copied наступа́ющий", ShadowToast.getTextOfLatestToast())
         assertEquals(Toast.LENGTH_SHORT, ShadowToast.getLatestToast().duration)
+    }
+
+    @Test
+    fun `keeps the message when the same word is copied again`() {
+        copy("книга")
+        val firstToast = ShadowToast.getLatestToast()
+
+        copy("книга")
+
+        assertSame(firstToast, ShadowToast.getLatestToast())
+        assertFalse(shadowOf(firstToast).isCancelled)
     }
 
     @Test
